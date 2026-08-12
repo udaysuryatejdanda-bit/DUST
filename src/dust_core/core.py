@@ -1,3 +1,4 @@
+from .runtime import RuntimeState
 from .config import DUSTConfig
 from .platform import Platform
 
@@ -10,6 +11,7 @@ class DUSTCore:
         self.version = config.version
         self.debug = config.debug
         self.platform = platform
+        self.runtime_state = RuntimeState.STOPPED
 
     def status(self) -> str:
         return "DUST core is operational."

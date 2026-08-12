@@ -1,3 +1,4 @@
+from dust_core.runtime import RuntimeState
 from dust_core.config import DUSTConfig
 from dust_core.core import DUSTCore
 from dust_core.windows_platform import WindowsPlatform
@@ -13,3 +14,8 @@ def test_dust_core_platform():
     dust = DUSTCore(WindowsPlatform(), DUSTConfig())
 
     assert dust.platform_name() == "Windows"
+
+def test_dust_core_initial_runtime_state():
+    dust = DUSTCore(WindowsPlatform(), DUSTConfig())
+
+    assert dust.runtime_state == RuntimeState.STOPPED
