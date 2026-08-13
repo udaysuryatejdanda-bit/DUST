@@ -1,3 +1,4 @@
+import pytest
 from dust_core.runtime import RuntimeState
 from dust_core.config import DUSTConfig
 from dust_core.core import DUSTCore
@@ -33,7 +34,7 @@ def test_dust_core_start():
     dust.start()
 
     assert dust.runtime_state == RuntimeState.RUNNING
-    
+
 def test_dust_core_stop():
     from dust_core.runtime import RuntimeState
 
@@ -48,3 +49,24 @@ def test_dust_core_stop():
     dust.stop()
 
     assert dust.runtime_state == RuntimeState.STOPPED
+
+def test_dust_core_cannot_start_when_running():
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+    )
+
+    dust.start()
+
+    with pytest.raises(RuntimeError):
+        dust.start()
+
+
+def test_dust_core_cannot_stop_when_stopped():
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+    )
+
+    with pytest.raises(RuntimeError):
+        dust.stop()
