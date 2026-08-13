@@ -88,3 +88,35 @@ def test_dust_core_state():
     dust.stop()
 
     assert dust.state() == RuntimeState.STOPPED
+
+def test_dust_core_error_and_recovery():
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+    )
+
+    dust.start()
+
+    with pytest.raises(RuntimeError):
+        dust.start()
+
+    dust._fail("Test failure")
+
+    assert dust.state() == RuntimeState.ERROR
+
+    dust._transition(RuntimeState.STOPPED)
+
+    assert dust.state() == RuntimeState.STOPPED
+
+def test_dust_core_error_reason():
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+    )
+
+    dust.start()
+
+    dust._fail("Test failure")
+
+    assert dust.state() == RuntimeState.ERROR
+    assert dust.error_reason == "Test failure"

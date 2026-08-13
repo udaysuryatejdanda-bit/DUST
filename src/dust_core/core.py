@@ -1,4 +1,4 @@
-from .runtime import RuntimeState
+from .runtime import RuntimeState, can_transition
 from .config import DUSTConfig
 from .platform import Platform
 
@@ -12,6 +12,7 @@ class DUSTCore:
         self.debug = config.debug
         self.platform = platform
         self.runtime_state = RuntimeState.STOPPED
+        self.error_reason: str | None = None
 
     def status(self) -> str:
         return "DUST core is operational."
@@ -22,24 +23,29 @@ class DUSTCore:
     def state(self) -> RuntimeState:
         """Return the current DUST runtime state."""
         return self.runtime_state
-    
-    def start(self) -> None:
-        """Start the DUST runtime."""
-        if self.runtime_state != RuntimeState.STOPPED:
+
+    def _transition(self, target: RuntimeState) -> None:
+        """Move the DUST runtime to a valid target state."""
+        if not can_transition(self.runtime_state, target):
             raise RuntimeError(
-                "DUST can only start from the STOPPED state."
+                f"Invalid DUST runtime transition: "
+                f"{self.runtime_state.value} -> {target.value}"
             )
 
-        self.runtime_state = RuntimeState.STARTING
-        self.runtime_state = RuntimeState.RUNNING
+        self.runtime_state = target
+
+    def _fail(self, reason: str) -> None:
+        """Move the DUST runtime into the ERROR state with a reason."""
+        self._transition(RuntimeState.ERROR)
+        self.error_reason = reason
+
+    def start(self) -> None:
+        """Start the DUST runtime."""
+        self._transition(RuntimeState.STARTING)
+        self._transition(RuntimeState.RUNNING)
 
     def stop(self) -> None:
         """Stop the DUST runtime."""
-        if self.runtime_state != RuntimeState.RUNNING:
-            raise RuntimeError(
-                "DUST can only stop from the RUNNING state."
-            )
-
-        self.runtime_state = RuntimeState.STOPPING
-        self.runtime_state = RuntimeState.STOPPED
+        self._transition(RuntimeState.STOPPING)
+        self._transition(RuntimeState.STOPPED)
     
