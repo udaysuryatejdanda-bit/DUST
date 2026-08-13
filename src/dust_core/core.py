@@ -18,7 +18,11 @@ class DUSTCore:
 
     def platform_name(self) -> str:
         return self.platform.get_platform_name()
-
+    
+    def state(self) -> RuntimeState:
+        """Return the current DUST runtime state."""
+        return self.runtime_state
+    
     def start(self) -> None:
         """Start the DUST runtime."""
         if self.runtime_state != RuntimeState.STOPPED:

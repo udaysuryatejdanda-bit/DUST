@@ -70,3 +70,21 @@ def test_dust_core_cannot_stop_when_stopped():
 
     with pytest.raises(RuntimeError):
         dust.stop()
+
+def test_dust_core_state():
+    from dust_core.runtime import RuntimeState
+
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+    )
+
+    assert dust.state() == RuntimeState.STOPPED
+
+    dust.start()
+
+    assert dust.state() == RuntimeState.RUNNING
+
+    dust.stop()
+
+    assert dust.state() == RuntimeState.STOPPED
