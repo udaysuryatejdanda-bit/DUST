@@ -18,3 +18,24 @@ class DUSTCore:
 
     def platform_name(self) -> str:
         return self.platform.get_platform_name()
+
+    def start(self) -> None:
+        """Start the DUST runtime."""
+        if self.runtime_state != RuntimeState.STOPPED:
+            raise RuntimeError(
+                "DUST can only start from the STOPPED state."
+            )
+
+        self.runtime_state = RuntimeState.STARTING
+        self.runtime_state = RuntimeState.RUNNING
+
+    def stop(self) -> None:
+        """Stop the DUST runtime."""
+        if self.runtime_state != RuntimeState.RUNNING:
+            raise RuntimeError(
+                "DUST can only stop from the RUNNING state."
+            )
+
+        self.runtime_state = RuntimeState.STOPPING
+        self.runtime_state = RuntimeState.STOPPED
+    

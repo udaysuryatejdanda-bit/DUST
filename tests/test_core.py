@@ -19,3 +19,32 @@ def test_dust_core_initial_runtime_state():
     dust = DUSTCore(WindowsPlatform(), DUSTConfig())
 
     assert dust.runtime_state == RuntimeState.STOPPED
+
+def test_dust_core_start():
+    from dust_core.runtime import RuntimeState
+
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+    )
+
+    assert dust.runtime_state == RuntimeState.STOPPED
+
+    dust.start()
+
+    assert dust.runtime_state == RuntimeState.RUNNING
+    
+def test_dust_core_stop():
+    from dust_core.runtime import RuntimeState
+
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+    )
+
+    dust.start()
+    assert dust.runtime_state == RuntimeState.RUNNING
+
+    dust.stop()
+
+    assert dust.runtime_state == RuntimeState.STOPPED
