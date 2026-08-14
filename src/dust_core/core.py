@@ -39,6 +39,16 @@ class DUSTCore:
         self._transition(RuntimeState.ERROR)
         self.error_reason = reason
 
+    def recover(self) -> None:
+        """Recover the DUST runtime from an error state."""
+        if self.runtime_state != RuntimeState.ERROR:
+            raise RuntimeError(
+                "DUST can only recover from the ERROR state."
+            )
+
+        self._transition(RuntimeState.STOPPED)
+        self.error_reason = None
+        
     def start(self) -> None:
         """Start the DUST runtime."""
         self._transition(RuntimeState.STARTING)
