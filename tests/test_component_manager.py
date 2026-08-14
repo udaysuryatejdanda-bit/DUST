@@ -1,0 +1,87 @@
+import pytest
+
+from dust_core.component_manager import ComponentManager
+from dust_core.components import Component
+
+
+class FakeComponent(Component):
+    def __init__(self, component_name: str, log: list[str]):
+        self._name = component_name
+        self.started = False
+        self.stopped = False
+        self.log = log
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    def start(self) -> None:
+        self.started = True
+        self.log.append(f"start:{self.name}")
+
+    def stop(self) -> None:
+        self.stopped = True
+        self.log.append(f"stop:{self.name}")
+
+def test_component_manager_register_and_get():
+    manager = ComponentManager()
+    component = FakeComponent("fake", [])
+
+    manager.register(component)
+
+    assert manager.get("fake") is component
+
+
+def test_component_manager_rejects_duplicate():
+    manager = ComponentManager()
+    manager.register(FakeComponent("fake", []))
+
+    with pytest.raises(ValueError):
+        manager.register(FakeComponent("fake", []))
+
+
+def test_component_manager_rejects_unknown():
+    manager = ComponentManager()
+
+    with pytest.raises(KeyError):
+        manager.get("missing")
+
+
+def test_component_manager_start_all_and_stop_all():
+    manager = ComponentManager()
+
+    log = []
+
+    first = FakeComponent("first", log)
+    second = FakeComponent("second", log)
+
+    manager.register(first)
+    manager.register(second)
+
+    manager.start_all()
+    manager.stop_all()
+
+    assert first.started is True
+    assert first.stopped is True
+    assert second.started is True
+    assert second.stopped is True
+
+def test_component_manager_start_and_stop_order():
+    manager = ComponentManager()
+    log = []
+
+    first = FakeComponent("first", log)
+    second = FakeComponent("second", log)
+
+    manager.register(first)
+    manager.register(second)
+
+    manager.start_all()
+    manager.stop_all()
+
+    assert log == [
+        "start:first",
+        "start:second",
+        "stop:second",
+        "stop:first",
+    ]
