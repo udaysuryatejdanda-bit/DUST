@@ -23,6 +23,22 @@ class FakeComponent(Component):
         self.stopped = True
         self.log.append(f"stop:{self.name}")
 
+class FailingComponent(Component):
+    def __init__(self, component_name: str, log: list[str]):
+        self._name = component_name
+        self.log = log
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    def start(self) -> None:
+        self.log.append(f"start:{self.name}")
+        raise RuntimeError("Startup failed")
+
+    def stop(self) -> None:
+        self.log.append(f"stop:{self.name}")
+
 def test_component_manager_register_and_get():
     manager = ComponentManager()
     component = FakeComponent("fake", [])
@@ -83,5 +99,29 @@ def test_component_manager_start_and_stop_order():
         "start:first",
         "start:second",
         "stop:second",
+        "stop:first",
+    ]
+
+def test_component_manager_rolls_back_on_start_failure():
+    from dust_core.component_errors import ComponentFailure
+
+    manager = ComponentManager()
+    log = []
+
+    first = FakeComponent("first", log)
+    failing = FailingComponent("failing", log)
+
+    manager.register(first)
+    manager.register(failing)
+
+    with pytest.raises(ComponentFailure) as exc_info:
+        manager.start_all()
+
+    assert exc_info.value.component_name == "failing"
+    assert exc_info.value.message == "Startup failed"
+
+    assert log == [
+        "start:first",
+        "start:failing",
         "stop:first",
     ]
