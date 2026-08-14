@@ -1,4 +1,5 @@
 import pytest
+from dust_core.events import EventType
 from dust_core.runtime import RuntimeState
 from dust_core.config import DUSTConfig
 from dust_core.core import DUSTCore
@@ -158,3 +159,59 @@ def test_dust_core_cannot_recover_when_running():
 
     with pytest.raises(RuntimeError):
         dust.recover()
+
+def test_dust_core_start_event():
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+    )
+
+    dust.start()
+
+    assert len(dust.events) == 1
+    assert dust.events[0].event_type == EventType.STARTED
+    assert dust.events[0].message == "DUST runtime started."
+
+def test_dust_core_stop_event():
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+    )
+
+    dust.start()
+    dust.stop()
+
+    assert len(dust.events) == 2
+    assert dust.events[0].event_type == EventType.STARTED
+    assert dust.events[1].event_type == EventType.STOPPED
+    assert dust.events[1].message == "DUST runtime stopped."
+
+def test_dust_core_error_event():
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+    )
+
+    dust.start()
+    dust._fail("AI engine failed to initialize")
+
+    assert len(dust.events) == 2
+    assert dust.events[0].event_type == EventType.STARTED
+    assert dust.events[1].event_type == EventType.ERROR
+    assert dust.events[1].message == "AI engine failed to initialize"
+
+def test_dust_core_recovered_event():
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+    )
+
+    dust.start()
+    dust._fail("AI engine failed to initialize")
+    dust.recover()
+
+    assert len(dust.events) == 3
+    assert dust.events[0].event_type == EventType.STARTED
+    assert dust.events[1].event_type == EventType.ERROR
+    assert dust.events[2].event_type == EventType.RECOVERED
+    assert dust.events[2].message == "DUST runtime recovered."

@@ -1,7 +1,9 @@
 from .runtime import RuntimeState, can_transition
 from .config import DUSTConfig
 from .platform import Platform
-
+from .events import DUSTEvent
+from datetime import datetime, timezone
+from .events import DUSTEvent, EventType
 
 class DUSTCore:
     """Core engine for DUST."""
@@ -13,6 +15,7 @@ class DUSTCore:
         self.platform = platform
         self.runtime_state = RuntimeState.STOPPED
         self.error_reason: str | None = None
+        self.events: list[DUSTEvent] = []
 
     def status(self) -> str:
         return "DUST core is operational."
@@ -34,28 +37,61 @@ class DUSTCore:
 
         self.runtime_state = target
 
+    def _emit_event(
+        self,
+        event_type: EventType,
+        message: str,
+    ) -> None:
+        """Record a runtime event."""
+        event = DUSTEvent(
+            event_type=event_type,
+            message=message,
+            timestamp=datetime.now(timezone.utc),
+        )
+
+        self.events.append(event)
+
     def _fail(self, reason: str) -> None:
         """Move the DUST runtime into the ERROR state with a reason."""
         self._transition(RuntimeState.ERROR)
         self.error_reason = reason
 
+        self._emit_event(
+            EventType.ERROR,
+            reason,
+        )
+
     def recover(self) -> None:
         """Recover the DUST runtime from an error state."""
         if self.runtime_state != RuntimeState.ERROR:
-            raise RuntimeError(
-                "DUST can only recover from the ERROR state."
-            )
+          raise RuntimeError(
+            "DUST can only recover from the ERROR state."
+        )
 
         self._transition(RuntimeState.STOPPED)
         self.error_reason = None
-        
+
+        self._emit_event(
+        EventType.RECOVERED,
+        "DUST runtime recovered.",
+        )
+
     def start(self) -> None:
         """Start the DUST runtime."""
         self._transition(RuntimeState.STARTING)
         self._transition(RuntimeState.RUNNING)
 
+        self._emit_event(
+            EventType.STARTED,
+            "DUST runtime started.",
+        )
+
     def stop(self) -> None:
         """Stop the DUST runtime."""
         self._transition(RuntimeState.STOPPING)
         self._transition(RuntimeState.STOPPED)
-    
+
+        self._emit_event(
+            EventType.STOPPED,
+            "DUST runtime stopped.",
+        )
