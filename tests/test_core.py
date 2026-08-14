@@ -215,3 +215,18 @@ def test_dust_core_recovered_event():
     assert dust.events[1].event_type == EventType.ERROR
     assert dust.events[2].event_type == EventType.RECOVERED
     assert dust.events[2].message == "DUST runtime recovered."
+
+def test_dust_core_get_events():
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+    )
+
+    dust.start()
+    dust.stop()
+
+    events = dust.get_events()
+
+    assert len(events) == 2
+    assert events[0].event_type == EventType.STARTED
+    assert events[1].event_type == EventType.STOPPED
