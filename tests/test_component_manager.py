@@ -6,6 +6,7 @@ from dust_core.components import Component
 
 class FakeComponent(Component):
     def __init__(self, component_name: str, log: list[str]):
+        super().__init__()
         self._name = component_name
         self.started = False
         self.stopped = False
@@ -25,6 +26,7 @@ class FakeComponent(Component):
 
 class FailingComponent(Component):
     def __init__(self, component_name: str, log: list[str]):
+        super().__init__()
         self._name = component_name
         self.log = log
 
@@ -125,3 +127,140 @@ def test_component_manager_rolls_back_on_start_failure():
         "start:failing",
         "stop:first",
     ]
+
+def test_component_manager_last_failure():
+    from dust_core.component_errors import ComponentFailure
+
+    manager = ComponentManager()
+    log = []
+
+    first = FakeComponent("first", log)
+    failing = FailingComponent("failing", log)
+
+    manager.register(first)
+    manager.register(failing)
+
+    with pytest.raises(ComponentFailure):
+        manager.start_all()
+
+    failure = manager.last_failure()
+
+    assert failure is not None
+    assert failure.component_name == "failing"
+    assert failure.message == "Startup failed"    
+
+def test_component_manager_clears_failure_after_successful_start():
+    from dust_core.component_errors import ComponentFailure
+
+    manager = ComponentManager()
+    log = []
+
+    first = FakeComponent("first", log)
+    failing = FailingComponent("failing", log)
+
+    manager.register(first)
+    manager.register(failing)
+
+    with pytest.raises(ComponentFailure):
+        manager.start_all()
+
+    assert manager.last_failure() is not None
+
+    # Replace the failing component with a working one.
+    manager = ComponentManager()
+    working_first = FakeComponent("first", log)
+    working_second = FakeComponent("second", log)
+
+    manager.register(working_first)
+    manager.register(working_second)
+
+    manager.start_all()
+
+    assert manager.last_failure() is None
+
+def test_component_manager_updates_health_on_successful_lifecycle():
+    from dust_core.component_health import ComponentHealth
+
+    manager = ComponentManager()
+    log = []
+
+    first = FakeComponent("first", log)
+    second = FakeComponent("second", log)
+
+    manager.register(first)
+    manager.register(second)
+
+    assert first.health == ComponentHealth.STOPPED
+    assert second.health == ComponentHealth.STOPPED
+
+    manager.start_all()
+
+    assert first.health == ComponentHealth.RUNNING
+    assert second.health == ComponentHealth.RUNNING
+
+    manager.stop_all()
+
+    assert first.health == ComponentHealth.STOPPED
+    assert second.health == ComponentHealth.STOPPED    
+
+def test_component_manager_updates_health_on_successful_lifecycle():
+    from dust_core.component_health import ComponentHealth
+
+    manager = ComponentManager()
+    log = []
+
+    first = FakeComponent("first", log)
+    second = FakeComponent("second", log)
+
+    manager.register(first)
+    manager.register(second)
+
+    assert first.health == ComponentHealth.STOPPED
+    assert second.health == ComponentHealth.STOPPED
+
+    manager.start_all()
+
+    assert first.health == ComponentHealth.RUNNING
+    assert second.health == ComponentHealth.RUNNING
+
+    manager.stop_all()
+
+    assert first.health == ComponentHealth.STOPPED
+    assert second.health == ComponentHealth.STOPPED
+
+def test_component_manager_marks_failed_component_as_error():
+    from dust_core.component_health import ComponentHealth
+    from dust_core.component_errors import ComponentFailure
+
+    manager = ComponentManager()
+    log = []
+
+    first = FakeComponent("first", log)
+    failing = FailingComponent("failing", log)
+
+    manager.register(first)
+    manager.register(failing)
+
+    with pytest.raises(ComponentFailure):
+        manager.start_all()
+
+    assert first.health == ComponentHealth.STOPPED
+    assert failing.health == ComponentHealth.ERROR
+
+def test_component_manager_marks_components_stopped_after_shutdown():
+    from dust_core.component_health import ComponentHealth
+
+    manager = ComponentManager()
+    log = []
+
+    first = FakeComponent("first", log)
+    second = FakeComponent("second", log)
+
+    manager.register(first)
+    manager.register(second)
+
+    manager.start_all()
+    manager.stop_all()
+
+    assert first.health == ComponentHealth.STOPPED
+    assert second.health == ComponentHealth.STOPPED
