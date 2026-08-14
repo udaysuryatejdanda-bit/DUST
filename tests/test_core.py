@@ -230,3 +230,34 @@ def test_dust_core_get_events():
     assert len(events) == 2
     assert events[0].event_type == EventType.STARTED
     assert events[1].event_type == EventType.STOPPED
+
+def test_dust_core_get_last_event():
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+    )
+
+    assert dust.get_last_event() is None
+
+    dust.start()
+    dust.stop()
+
+    last_event = dust.get_last_event()
+
+    assert last_event is not None
+    assert last_event.event_type == EventType.STOPPED
+
+def test_dust_core_get_errors():
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+    )
+
+    dust.start()
+    dust._fail("Test failure")
+
+    errors = dust.get_errors()
+
+    assert len(errors) == 1
+    assert errors[0].event_type == EventType.ERROR
+    assert errors[0].message == "Test failure"

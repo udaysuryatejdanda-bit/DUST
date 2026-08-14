@@ -54,7 +54,22 @@ class DUSTCore:
     def get_events(self) -> tuple[DUSTEvent, ...]:
        """Return an immutable snapshot of the runtime event history."""
        return tuple(self.events)
+    
+    def get_last_event(self) -> DUSTEvent | None:
+       """Return the most recent runtime event, if one exists."""
+       if not self.events:
+        return None
 
+       return self.events[-1]
+    
+    def get_errors(self) -> tuple[DUSTEvent, ...]:
+      """Return all recorded ERROR events."""
+      return tuple(
+        event
+        for event in self.events
+        if event.event_type == EventType.ERROR
+      )
+    
     def _fail(self, reason: str) -> None:
         """Move the DUST runtime into the ERROR state with a reason."""
         self._transition(RuntimeState.ERROR)
