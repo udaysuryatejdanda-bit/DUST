@@ -4,7 +4,10 @@ from dust_core.runtime import RuntimeState
 from dust_core.config import DUSTConfig
 from dust_core.core import DUSTCore
 from dust_core.windows_platform import WindowsPlatform
+from unittest.mock import Mock
 
+from dust_core.inference import InferenceMode
+from dust_core.inference_service import InferenceService
 
 def test_dust_core_status():
     dust = DUSTCore(WindowsPlatform(), DUSTConfig())
@@ -260,4 +263,56 @@ def test_dust_core_get_errors():
 
     assert len(errors) == 1
     assert errors[0].event_type == EventType.ERROR
-    assert errors[0].message == "Test failure"
+    assert errors[0].message == "Test failure" 
+
+def test_dust_core_ask_normal():
+    service = Mock(spec=InferenceService)
+    service.ask.return_value = "normal response"
+
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+        service,
+    )
+
+    response = dust.ask("Hello")
+
+    assert response == "normal response"
+
+    service.ask.assert_called_once_with(
+        "Hello",
+        InferenceMode.NORMAL,
+    )
+
+
+def test_dust_core_ask_deep():
+    service = Mock(spec=InferenceService)
+    service.ask.return_value = "deep response"
+
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+        service,
+    )
+
+    response = dust.ask(
+        "Solve this hard problem",
+        InferenceMode.DEEP,
+    )
+
+    assert response == "deep response"
+
+    service.ask.assert_called_once_with(
+        "Solve this hard problem",
+        InferenceMode.DEEP,
+    )
+
+
+def test_dust_core_ask_without_service():
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+    )
+
+    with pytest.raises(RuntimeError):
+        dust.ask("Hello")

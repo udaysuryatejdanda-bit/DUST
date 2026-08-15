@@ -1,14 +1,21 @@
-from .runtime import RuntimeState, can_transition
-from .config import DUSTConfig
-from .platform import Platform
-from .events import DUSTEvent
 from datetime import datetime, timezone
+from .inference import InferenceMode
+from .config import DUSTConfig
 from .events import DUSTEvent, EventType
+from .inference_service import InferenceService
+from .runtime import RuntimeState, can_transition
+from .platform import Platform
 
 class DUSTCore:
     """Core engine for DUST."""
 
-    def __init__(self, platform: Platform, config: DUSTConfig):
+    def __init__(
+       self,
+       platform: Platform,
+       config: DUSTConfig,
+       inference_service: InferenceService | None = None,
+     ):
+        
         self.name = config.name
         self.version = config.version
         self.debug = config.debug
@@ -16,6 +23,7 @@ class DUSTCore:
         self.runtime_state = RuntimeState.STOPPED
         self.error_reason: str | None = None
         self.events: list[DUSTEvent] = []
+        self.inference_service = inference_service
 
     def status(self) -> str:
         return "DUST core is operational."
@@ -27,6 +35,19 @@ class DUSTCore:
         """Return the current DUST runtime state."""
         return self.runtime_state
 
+    def ask(
+        self,
+        prompt: str,
+        mode: InferenceMode = InferenceMode.NORMAL,
+    ) -> str:
+        """Generate a response through DUST's inference service."""
+        if self.inference_service is None:
+            raise RuntimeError(
+                "DUST inference service is not configured."
+            )
+
+        return self.inference_service.ask(prompt, mode)
+    
     def _transition(self, target: RuntimeState) -> None:
         """Move the DUST runtime to a valid target state."""
         if not can_transition(self.runtime_state, target):
@@ -81,18 +102,18 @@ class DUSTCore:
         )
 
     def recover(self) -> None:
-        """Recover the DUST runtime from an error state."""
-        if self.runtime_state != RuntimeState.ERROR:
+         """Recover the DUST runtime from an error state."""
+         if self.runtime_state != RuntimeState.ERROR:
           raise RuntimeError(
             "DUST can only recover from the ERROR state."
         )
 
-        self._transition(RuntimeState.STOPPED)
-        self.error_reason = None
+         self._transition(RuntimeState.STOPPED)
+         self.error_reason = None
 
-        self._emit_event(
-        EventType.RECOVERED,
-        "DUST runtime recovered.",
+         self._emit_event(
+         EventType.RECOVERED,
+         "DUST runtime recovered.",
         )
 
     def start(self) -> None:
