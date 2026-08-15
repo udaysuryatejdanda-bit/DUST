@@ -41,6 +41,11 @@ class DUSTCore:
         mode: InferenceMode = InferenceMode.NORMAL,
     ) -> str:
         """Generate a response through DUST's inference service."""
+        if self.runtime_state != RuntimeState.RUNNING:
+            raise RuntimeError(
+                "DUST must be RUNNING before inference is allowed."
+            )
+
         if self.inference_service is None:
             raise RuntimeError(
                 "DUST inference service is not configured."

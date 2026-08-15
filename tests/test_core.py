@@ -275,6 +275,8 @@ def test_dust_core_ask_normal():
         service,
     )
 
+    dust.start()
+
     response = dust.ask("Hello")
 
     assert response == "normal response"
@@ -295,6 +297,8 @@ def test_dust_core_ask_deep():
         service,
     )
 
+    dust.start()
+
     response = dust.ask(
         "Solve this hard problem",
         InferenceMode.DEEP,
@@ -313,6 +317,49 @@ def test_dust_core_ask_without_service():
         WindowsPlatform(),
         DUSTConfig(),
     )
+
+    with pytest.raises(RuntimeError):
+        dust.ask("Hello")
+
+def test_dust_core_ask_rejected_when_stopped():
+    service = Mock(spec=InferenceService)
+
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+        service,
+    )
+
+    with pytest.raises(RuntimeError):
+        dust.ask("Hello")
+
+
+def test_dust_core_ask_allowed_when_running():
+    service = Mock(spec=InferenceService)
+    service.ask.return_value = "response"
+
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+        service,
+    )
+
+    dust.start()
+
+    assert dust.ask("Hello") == "response"
+
+
+def test_dust_core_ask_rejected_on_error():
+    service = Mock(spec=InferenceService)
+
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+        service,
+    )
+
+    dust.start()
+    dust._fail("Test failure")
 
     with pytest.raises(RuntimeError):
         dust.ask("Hello")
