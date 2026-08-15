@@ -1,5 +1,6 @@
 import ollama
 
+from .inference import InferenceMode
 from .model import Model
 
 
@@ -13,12 +14,16 @@ class QwenModel(Model):
     def name(self) -> str:
         return self._model_name
 
-    def generate(self, prompt: str) -> str:
-        """Generate a response using the local Ollama-hosted Qwen model."""
+    def generate(
+        self,
+        prompt: str,
+        mode: InferenceMode = InferenceMode.NORMAL,
+    ) -> str:
+        """Generate a response using the requested inference mode."""
         response = ollama.generate(
             model=self._model_name,
             prompt=prompt,
-            think=False,
+            think=(mode == InferenceMode.DEEP),
             stream=False,
         )
 

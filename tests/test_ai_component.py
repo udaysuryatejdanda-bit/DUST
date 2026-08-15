@@ -1,14 +1,19 @@
 from dust_core.ai_component import AIComponent
 from dust_core.component_health import ComponentHealth
 from dust_core.model import Model
-
+from dust_core.inference import InferenceMode
+from unittest.mock import Mock
 
 class FakeModel(Model):
     @property
     def name(self) -> str:
         return "fake-model"
 
-    def generate(self, prompt: str) -> str:
+    def generate(
+        self,
+        prompt: str,
+        mode: InferenceMode = InferenceMode.NORMAL,
+    ) -> str:
         return f"Fake response to: {prompt}"
 
 
@@ -47,3 +52,26 @@ def test_ai_component_with_component_manager():
     manager.stop_all()
 
     assert ai.health == ComponentHealth.STOPPED
+
+def test_ai_component_forwards_inference_mode():
+    model = Mock(spec=Model)
+    model.generate.return_value = "test response"
+
+    ai = AIComponent(model)
+    ai.start()
+
+    ai.generate("Hello", InferenceMode.NORMAL)
+
+    model.generate.assert_called_once_with(
+        "Hello",
+        InferenceMode.NORMAL,
+    )
+
+    model.generate.reset_mock()
+
+    ai.generate("Think deeply", InferenceMode.DEEP)
+
+    model.generate.assert_called_once_with(
+        "Think deeply",
+        InferenceMode.DEEP,
+    )

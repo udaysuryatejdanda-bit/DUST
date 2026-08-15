@@ -1,5 +1,7 @@
 from abc import ABC, abstractmethod
 
+from .inference import InferenceMode
+
 
 class Model(ABC):
     """OS- and provider-independent interface for an AI model."""
@@ -11,6 +13,10 @@ class Model(ABC):
         pass
 
     @abstractmethod
-    def generate(self, prompt: str) -> str:
-        """Generate a response from the model."""
+    def generate(
+        self,
+        prompt: str,
+        mode: InferenceMode = InferenceMode.NORMAL,
+    ) -> str:
+        """Generate a response using the requested inference mode."""
         pass
