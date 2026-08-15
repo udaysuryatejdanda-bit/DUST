@@ -5,15 +5,17 @@ from .events import DUSTEvent, EventType
 from .inference_service import InferenceService
 from .runtime import RuntimeState, can_transition
 from .platform import Platform
+from .component_manager import ComponentManager
 
 class DUSTCore:
     """Core engine for DUST."""
 
     def __init__(
-       self,
-       platform: Platform,
-       config: DUSTConfig,
-       inference_service: InferenceService | None = None,
+      self,
+      platform: Platform,
+      config: DUSTConfig,
+      inference_service: InferenceService | None = None,
+      component_manager: ComponentManager | None = None,
      ):
         
         self.name = config.name
@@ -24,6 +26,7 @@ class DUSTCore:
         self.error_reason: str | None = None
         self.events: list[DUSTEvent] = []
         self.inference_service = inference_service
+        self.component_manager = component_manager
 
     def status(self) -> str:
         return "DUST core is operational."
@@ -124,6 +127,10 @@ class DUSTCore:
     def start(self) -> None:
         """Start the DUST runtime."""
         self._transition(RuntimeState.STARTING)
+
+        if self.component_manager is not None:
+            self.component_manager.start_all()
+
         self._transition(RuntimeState.RUNNING)
 
         self._emit_event(
@@ -134,6 +141,10 @@ class DUSTCore:
     def stop(self) -> None:
         """Stop the DUST runtime."""
         self._transition(RuntimeState.STOPPING)
+
+        if self.component_manager is not None:
+            self.component_manager.stop_all()
+
         self._transition(RuntimeState.STOPPED)
 
         self._emit_event(

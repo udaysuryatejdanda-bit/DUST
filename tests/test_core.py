@@ -363,3 +363,36 @@ def test_dust_core_ask_rejected_on_error():
 
     with pytest.raises(RuntimeError):
         dust.ask("Hello")
+
+
+def test_dust_core_controls_component_lifecycle():
+    from dust_core.ai_component import AIComponent
+    from dust_core.component_health import ComponentHealth
+    from dust_core.component_manager import ComponentManager
+    from dust_core.inference_service import InferenceService
+    from dust_core.qwen_model import QwenModel
+
+    ai = AIComponent(QwenModel("qwen3:8b-q4_K_M"))
+    manager = ComponentManager()
+    manager.register(ai)
+
+    service = InferenceService(ai)
+
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+        service,
+        manager,
+    )
+
+    assert ai.health == ComponentHealth.STOPPED
+
+    dust.start()
+
+    assert dust.state() == RuntimeState.RUNNING
+    assert ai.health == ComponentHealth.RUNNING
+
+    dust.stop()
+
+    assert dust.state() == RuntimeState.STOPPED
+    assert ai.health == ComponentHealth.STOPPED

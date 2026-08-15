@@ -1,4 +1,7 @@
+from dust_core.ai_component import AIComponent
 from dust_core.bootstrap import create_dust
+from dust_core.inference_service import InferenceService
+
 
 
 def test_create_dust():
@@ -6,3 +9,10 @@ def test_create_dust():
 
     assert dust.status() == "DUST core is operational."
     assert dust.platform_name() == "Windows"
+
+
+def test_create_dust_has_inference_service():
+    dust = create_dust()
+
+    assert isinstance(dust.inference_service, InferenceService)
+    assert isinstance(dust.inference_service._ai_component, AIComponent)

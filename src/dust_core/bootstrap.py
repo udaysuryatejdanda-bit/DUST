@@ -1,11 +1,28 @@
+from .ai_component import AIComponent
+from .component_manager import ComponentManager
 from .config import DUSTConfig
 from .core import DUSTCore
+from .inference_service import InferenceService
+from .qwen_model import QwenModel
 from .windows_platform import WindowsPlatform
 
 
 def create_dust() -> DUSTCore:
-    """Create a DUST instance using the configured platform."""
+    """Create a fully configured DUST instance."""
     config = DUSTConfig()
     platform = WindowsPlatform()
 
-    return DUSTCore(platform, config)
+    model = QwenModel("qwen3:8b-q4_K_M")
+    ai_component = AIComponent(model)
+
+    component_manager = ComponentManager()
+    component_manager.register(ai_component)
+
+    inference_service = InferenceService(ai_component)
+
+    return DUSTCore(
+        platform,
+        config,
+        inference_service,
+        component_manager,
+    )
