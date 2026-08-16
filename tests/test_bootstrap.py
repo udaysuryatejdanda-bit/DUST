@@ -1,7 +1,7 @@
 from dust_core.ai_component import AIComponent
 from dust_core.bootstrap import create_dust
 from dust_core.inference_service import InferenceService
-
+from dust_core.identity import DUSTIdentity
 
 
 def test_create_dust():
@@ -16,3 +16,14 @@ def test_create_dust_has_inference_service():
 
     assert isinstance(dust.inference_service, InferenceService)
     assert isinstance(dust.inference_service._ai_component, AIComponent)
+
+def test_create_dust_has_dust_identity():
+    dust = create_dust()
+
+    assert isinstance(dust.inference_service.identity, DUSTIdentity)
+    assert dust.inference_service.identity.name == "DUST"
+    assert (
+        dust.inference_service.identity.current_backend
+        == "qwen3:8b-q4_K_M"
+    )
+    assert dust.inference_service.identity.backend_is_replaceable is True
