@@ -94,5 +94,10 @@ def test_inference_service_uses_self_state():
     assert "Runtime state: running" in contextual_prompt
     assert "Current model: qwen3:8b-q4_K_M" in contextual_prompt
     assert "Model backend: Ollama" in contextual_prompt
-    assert "Conversation memory: False" in contextual_prompt
+    assert "Conversation memory: UNAVAILABLE" in contextual_prompt
+    assert "Persistent memory: UNAVAILABLE" in contextual_prompt
+    assert "Web access: UNAVAILABLE" in contextual_prompt
+    assert "Tools: UNAVAILABLE" in contextual_prompt
+    assert "Voice: UNAVAILABLE" in contextual_prompt
+    assert "Model switching: UNAVAILABLE" in contextual_prompt
     assert "What are your current capabilities?" in contextual_prompt

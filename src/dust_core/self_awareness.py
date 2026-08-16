@@ -55,8 +55,11 @@ class DUSTSelfState:
         )
 
     def describe(self) -> str:
-        """Return a factual self-description for the model."""
+        """Return an authoritative self-description for the model."""
         capabilities = self.capabilities
+
+        def availability(value: bool) -> str:
+            return "AVAILABLE" if value else "UNAVAILABLE"
 
         return (
             f"Identity: {self.identity_name}\n"
@@ -64,13 +67,13 @@ class DUSTSelfState:
             f"Runtime state: {self.runtime_state.value}\n"
             f"Current model: {self.current_model}\n"
             f"Model backend: {self.backend}\n"
-            f"Local inference: {capabilities.local_inference}\n"
-            f"Normal inference: {capabilities.normal_inference}\n"
-            f"Deep inference: {capabilities.deep_inference}\n"
-            f"Conversation memory: {capabilities.conversation_memory}\n"
-            f"Persistent memory: {capabilities.persistent_memory}\n"
-            f"Web access: {capabilities.web_access}\n"
-            f"Tools: {capabilities.tools}\n"
-            f"Voice: {capabilities.voice}\n"
-            f"Model switching: {capabilities.model_switching}"
+            f"Local inference: {availability(capabilities.local_inference)}\n"
+            f"Normal inference: {availability(capabilities.normal_inference)}\n"
+            f"Deep inference: {availability(capabilities.deep_inference)}\n"
+            f"Conversation memory: {availability(capabilities.conversation_memory)}\n"
+            f"Persistent memory: {availability(capabilities.persistent_memory)}\n"
+            f"Web access: {availability(capabilities.web_access)}\n"
+            f"Tools: {availability(capabilities.tools)}\n"
+            f"Voice: {availability(capabilities.voice)}\n"
+            f"Model switching: {availability(capabilities.model_switching)}"
         )
