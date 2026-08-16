@@ -48,3 +48,10 @@ class InferenceService:
             contextual_prompt,
             mode,
         )
+
+    def set_self_state_provider(
+        self,
+        provider: SelfStateProvider,
+    ) -> None:
+        """Attach the authoritative DUST self-state provider."""
+        self._self_state_provider = provider

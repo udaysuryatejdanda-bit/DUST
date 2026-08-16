@@ -2,7 +2,7 @@ from dust_core.ai_component import AIComponent
 from dust_core.bootstrap import create_dust
 from dust_core.inference_service import InferenceService
 from dust_core.identity import DUSTIdentity
-
+from dust_core.runtime import RuntimeState
 
 def test_create_dust():
     dust = create_dust()
@@ -35,3 +35,18 @@ def test_create_dust_has_dust_identity():
         is True
     )
     assert dust.inference_service.identity.backend_is_replaceable is True
+
+def test_create_dust_has_live_self_state_provider():
+    dust = create_dust()
+
+    provider = dust.inference_service._self_state_provider
+
+    assert provider is not None
+
+    state = provider.get()
+
+    assert state.identity_name == "DUST"
+    assert state.platform == "Windows"
+    assert state.runtime_state == RuntimeState.STOPPED
+    assert state.current_model == "qwen3:8b-q4_K_M"
+    assert state.backend == "Ollama"

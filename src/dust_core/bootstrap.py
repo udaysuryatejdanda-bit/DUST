@@ -5,6 +5,7 @@ from .core import DUSTCore
 from .identity import DUSTIdentity
 from .inference_service import InferenceService
 from .qwen_model import QwenModel
+from .self_state_provider import SelfStateProvider
 from .windows_platform import WindowsPlatform
 
 
@@ -15,18 +16,25 @@ def create_dust() -> DUSTCore:
 
     model = QwenModel("qwen3:8b-q4_K_M")
     ai_component = AIComponent(model)
+
     identity = DUSTIdentity()
+
     component_manager = ComponentManager()
     component_manager.register(ai_component)
 
     inference_service = InferenceService(
-    ai_component,
-    identity,
-)
+        ai_component,
+        identity,
+    )
 
-    return DUSTCore(
+    dust = DUSTCore(
         platform,
         config,
         inference_service,
         component_manager,
     )
+
+    self_state_provider = SelfStateProvider(dust.self_state)
+    inference_service.set_self_state_provider(self_state_provider)
+
+    return dust
