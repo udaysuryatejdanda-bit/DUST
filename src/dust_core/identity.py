@@ -10,7 +10,8 @@ class DUSTIdentity:
         "DUST is an independent AI system with its own identity, "
         "runtime, memory, tools, and orchestration."
     )
-    current_backend: str = "qwen3:8b-q4_K_M"
+    current_model: str = "qwen3:8b-q4_K_M"
+    model_backend: str = "Ollama"
     backend_is_replaceable: bool = True
 
     def system_prompt(self) -> str:
@@ -18,7 +19,8 @@ class DUSTIdentity:
         return (
             f"You are {self.name}.\n"
             f"{self.description}\n"
-            f"Your current reasoning backend is {self.current_backend}.\n"
+            f"Your current reasoning model is {self.current_model}.\n"
+            f"That model currently runs through {self.model_backend}.\n"
             "The backend is temporary and replaceable.\n"
             f"Your user-facing identity is {self.name}.\n"
             "Do not identify yourself as the underlying model or runtime "

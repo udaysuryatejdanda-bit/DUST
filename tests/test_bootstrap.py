@@ -23,7 +23,15 @@ def test_create_dust_has_dust_identity():
     assert isinstance(dust.inference_service.identity, DUSTIdentity)
     assert dust.inference_service.identity.name == "DUST"
     assert (
-        dust.inference_service.identity.current_backend
+        dust.inference_service.identity.current_model
         == "qwen3:8b-q4_K_M"
+    )
+    assert (
+        dust.inference_service.identity.model_backend
+        == "Ollama"
+    )
+    assert (
+        dust.inference_service.identity.backend_is_replaceable
+        is True
     )
     assert dust.inference_service.identity.backend_is_replaceable is True

@@ -6,6 +6,7 @@ from .inference_service import InferenceService
 from .runtime import RuntimeState, can_transition
 from .platform import Platform
 from .component_manager import ComponentManager
+from .self_awareness import DUSTSelfState
 
 class DUSTCore:
     """Core engine for DUST."""
@@ -38,6 +39,23 @@ class DUSTCore:
         """Return the current DUST runtime state."""
         return self.runtime_state
 
+    def self_state(self) -> DUSTSelfState:
+        """Return an authoritative snapshot of DUST's current state."""
+        if self.inference_service is None:
+            raise RuntimeError(
+                "DUST self-awareness requires an inference service."
+            )
+
+        identity = self.inference_service.identity
+
+        return DUSTSelfState.from_runtime(
+            identity_name=identity.name,
+            platform=self.platform_name(),
+            runtime_state=self.runtime_state,
+            current_model=identity.current_model,
+            backend=identity.model_backend,
+        )
+    
     def ask(
         self,
         prompt: str,

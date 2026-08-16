@@ -61,3 +61,38 @@ def test_inference_service_uses_dust_identity():
     assert "What is your name?" in contextual_prompt
 
     assert ai.generate.call_args.args[1] == InferenceMode.NORMAL
+
+from dust_core.runtime import RuntimeState
+from dust_core.self_awareness import DUSTSelfState
+from dust_core.self_state_provider import SelfStateProvider
+
+def test_inference_service_uses_self_state():
+    ai = Mock(spec=AIComponent)
+    ai.generate.return_value = "I am DUST."
+
+    state = DUSTSelfState.from_runtime(
+        identity_name="DUST",
+        platform="Windows",
+        runtime_state=RuntimeState.RUNNING,
+        current_model="qwen3:8b-q4_K_M",
+        backend="Ollama",
+    )
+
+    provider = SelfStateProvider(lambda: state)
+
+    service = InferenceService(
+        ai,
+        self_state_provider=provider,
+    )
+
+    service.ask("What are your current capabilities?")
+
+    contextual_prompt = ai.generate.call_args.args[0]
+
+    assert "Authoritative DUST self-state:" in contextual_prompt
+    assert "Identity: DUST" in contextual_prompt
+    assert "Runtime state: running" in contextual_prompt
+    assert "Current model: qwen3:8b-q4_K_M" in contextual_prompt
+    assert "Model backend: Ollama" in contextual_prompt
+    assert "Conversation memory: False" in contextual_prompt
+    assert "What are your current capabilities?" in contextual_prompt
