@@ -2,7 +2,7 @@ from .ai_component import AIComponent
 from .identity import DUSTIdentity
 from .inference import InferenceMode
 from .self_state_provider import SelfStateProvider
-
+from .conversation import ConversationSession
 
 class InferenceService:
     """Public inference interface for DUST."""
@@ -12,10 +12,17 @@ class InferenceService:
         ai_component: AIComponent,
         identity: DUSTIdentity | None = None,
         self_state_provider: SelfStateProvider | None = None,
+        conversation: ConversationSession | None = None,
     ):
         self._ai_component = ai_component
         self._identity = identity or DUSTIdentity()
         self._self_state_provider = self_state_provider
+        self._conversation = conversation or ConversationSession()
+
+    @property
+    def conversation(self) -> ConversationSession:
+        """Return the current DUST conversation session."""
+        return self._conversation
 
     @property
     def identity(self) -> DUSTIdentity:
@@ -27,10 +34,10 @@ class InferenceService:
         prompt: str,
         mode: InferenceMode = InferenceMode.NORMAL,
     ) -> str:
-        """Generate a response using DUST's identity and self-state."""
-        contextual_prompt = (
-            f"{self._identity.system_prompt()}\n\n"
-        )
+        """Generate a response using DUST identity, self-state, and conversation."""
+        self._conversation.add_user(prompt)
+
+        contextual_prompt = f"{self._identity.system_prompt()}\n\n"
 
         if self._self_state_provider is not None:
             self_state = self._self_state_provider.get()
@@ -40,14 +47,24 @@ class InferenceService:
                 f"{self_state.describe()}\n\n"
             )
 
-        contextual_prompt += (
-            f"User message:\n{prompt}"
-        )
+        history = self._conversation.format_for_model()
 
-        return self._ai_component.generate(
+        if history:
+            contextual_prompt += (
+                "Current conversation:\n"
+                f"{history}\n\n"
+            )
+
+        contextual_prompt += "Respond to the latest user message as DUST."
+
+        response = self._ai_component.generate(
             contextual_prompt,
             mode,
         )
+
+        self._conversation.add_assistant(response)
+
+        return response
 
     def set_self_state_provider(
         self,

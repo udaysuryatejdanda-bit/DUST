@@ -24,7 +24,9 @@ def test_inference_service_forwards_request():
     assert "You are DUST." in contextual_prompt
     assert "qwen3:8b-q4_K_M" in contextual_prompt
     assert "temporary and replaceable" in contextual_prompt
-    assert "User message:\nHello" in contextual_prompt
+    assert "Current conversation:" in contextual_prompt
+    assert "User: Hello" in contextual_prompt
+    assert "Respond to the latest user message as DUST." in contextual_prompt
     assert mode == InferenceMode.NORMAL
 
 
@@ -101,3 +103,26 @@ def test_inference_service_uses_self_state():
     assert "Voice: UNAVAILABLE" in contextual_prompt
     assert "Model switching: UNAVAILABLE" in contextual_prompt
     assert "What are your current capabilities?" in contextual_prompt
+
+def test_inference_service_preserves_conversation_context():
+    ai = Mock(spec=AIComponent)
+    ai.generate.side_effect = [
+        "Nice to meet you, Surya.",
+        "Your name is Surya.",
+    ]
+
+    service = InferenceService(ai)
+
+    first_response = service.ask("My name is Surya.")
+    second_response = service.ask("What is my name?")
+
+    assert first_response == "Nice to meet you, Surya."
+    assert second_response == "Your name is Surya."
+
+    assert ai.generate.call_count == 2
+
+    second_prompt = ai.generate.call_args_list[1].args[0]
+
+    assert "User: My name is Surya." in second_prompt
+    assert "DUST: Nice to meet you, Surya." in second_prompt
+    assert "User: What is my name?" in second_prompt
