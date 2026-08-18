@@ -22,6 +22,14 @@ class DUSTCLI:
                 print("Shutting down DUST.")
                 break
 
+            if prompt == "/clear":
+                try:
+                    self.core.clear_conversation()
+                    print("Conversation cleared.")
+                except RuntimeError as exc:
+                    print(f"DUST ERROR: {exc}")
+                continue
+
             if prompt == "/normal":
                 self.mode = InferenceMode.NORMAL
                 print("Inference mode: NORMAL")

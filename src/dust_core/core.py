@@ -73,6 +73,16 @@ class DUSTCore:
             )
 
         return self.inference_service.ask(prompt, mode)
+
+    def clear_conversation(self) -> None:
+        """Clear the current DUST conversation session."""
+        if self.inference_service is None:
+            raise RuntimeError(
+                "DUST inference service is not configured."
+            )
+
+        self.inference_service.conversation.clear()
+
     
     def _transition(self, target: RuntimeState) -> None:
         """Move the DUST runtime to a valid target state."""

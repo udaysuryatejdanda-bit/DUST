@@ -55,4 +55,21 @@ def test_cli_ignores_empty_input():
             cli.run()
 
     core.ask.assert_not_called()
-    
+
+def test_cli_clear_conversation():
+    core = Mock(spec=DUSTCore)
+
+    cli = DUSTCLI(core)
+
+    with patch(
+        "builtins.input",
+        side_effect=[
+            "/clear",
+            "/exit",
+        ],
+    ):
+        with patch("builtins.print") as mock_print:
+            cli.run()
+
+    core.clear_conversation.assert_called_once()
+    mock_print.assert_any_call("Conversation cleared.")
