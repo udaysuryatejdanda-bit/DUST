@@ -126,3 +126,35 @@ def test_inference_service_preserves_conversation_context():
     assert "User: My name is Surya." in second_prompt
     assert "DUST: Nice to meet you, Surya." in second_prompt
     assert "User: What is my name?" in second_prompt
+
+def test_new_inference_service_has_fresh_conversation():
+    ai = Mock(spec=AIComponent)
+    ai.generate.return_value = "response"
+
+    service = InferenceService(ai)
+
+    service.ask("My name is Surya.")
+
+    history = service.conversation.history()
+
+    assert len(history) == 2
+    assert history[0].role == "user"
+    assert history[0].content == "My name is Surya."
+    assert history[1].role == "assistant"
+    assert history[1].content == "response"
+
+
+def test_conversation_can_be_cleared():
+    ai = Mock(spec=AIComponent)
+    ai.generate.return_value = "response"
+
+    service = InferenceService(ai)
+
+    service.ask("My name is Surya.")
+
+    assert service.conversation.history()
+
+    service.conversation.clear()
+
+    assert service.conversation.history() == ()
+    assert service.conversation.format_for_model() == ""
