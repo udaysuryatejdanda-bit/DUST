@@ -9,6 +9,7 @@ description = "OS-independent core engine for DUST"
 requires-python = ">=3.11"
 dependencies = [
     "ollama",
+    "cryptography",
 ]
 
 [tool.setuptools.packages.find]
