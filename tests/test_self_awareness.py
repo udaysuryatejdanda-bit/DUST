@@ -23,6 +23,9 @@ def test_dust_self_state_from_runtime():
         platform="Windows",
         runtime_state=RuntimeState.RUNNING,
         current_model="qwen3:8b-q4_K_M",
+        creator_name="D. UDAY SURYA TEJ",
+        primary_user="XYZ",
+        primary_user_confirmed=True,
         backend="Ollama",
     )
 
@@ -30,6 +33,9 @@ def test_dust_self_state_from_runtime():
     assert state.platform == "Windows"
     assert state.runtime_state == RuntimeState.RUNNING
     assert state.current_model == "qwen3:8b-q4_K_M"
+    assert state.creator_name == "D. UDAY SURYA TEJ"
+    assert state.primary_user == "XYZ"
+    assert state.primary_user_confirmed is True
     assert state.backend == "Ollama"
 
     description = state.describe()
@@ -38,4 +44,7 @@ def test_dust_self_state_from_runtime():
     assert "Platform: Windows" in description
     assert "Runtime state: running" in description
     assert "Current model: qwen3:8b-q4_K_M" in description
+    assert "Creator: D. UDAY SURYA TEJ" in description
+    assert "Primary user: XYZ" in description
+    assert "Primary user confirmed: True" in description
     assert "Model backend: Ollama" in description

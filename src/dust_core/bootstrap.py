@@ -7,7 +7,7 @@ from .inference_service import InferenceService
 from .qwen_model import QwenModel
 from .self_state_provider import SelfStateProvider
 from .windows_platform import WindowsPlatform
-
+from .ownership import DUSTOwnership
 
 def create_dust() -> DUSTCore:
     """Create a fully configured DUST instance."""
@@ -18,6 +18,7 @@ def create_dust() -> DUSTCore:
     ai_component = AIComponent(model)
 
     identity = DUSTIdentity()
+    ownership = DUSTOwnership.create()
 
     component_manager = ComponentManager()
     component_manager.register(ai_component)
@@ -32,6 +33,7 @@ def create_dust() -> DUSTCore:
         config,
         inference_service,
         component_manager,
+        ownership,
     )
 
     self_state_provider = SelfStateProvider(dust.self_state)

@@ -29,8 +29,12 @@ class OwnershipService:
 
     def initialize(self, primary_user: str) -> None:
         """Confirm the primary user for this installation."""
-        self._ownership.installation.confirm_primary_user(primary_user)
+        if self.is_initialized():
+            raise RuntimeError(
+                "This DUST installation already has a confirmed primary user."
+            )
 
+        self._ownership.installation.confirm_primary_user(primary_user)
     def is_initialized(self) -> bool:
         """Return whether the installation has a confirmed primary user."""
 

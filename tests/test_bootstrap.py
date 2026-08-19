@@ -50,3 +50,18 @@ def test_create_dust_has_live_self_state_provider():
     assert state.runtime_state == RuntimeState.STOPPED
     assert state.current_model == "qwen3:8b-q4_K_M"
     assert state.backend == "Ollama"
+
+def test_create_dust_has_ownership():
+    dust = create_dust()
+
+    assert dust.ownership is not None
+    assert dust.ownership.creator.name == "D. UDAY SURYA TEJ"
+    assert (
+        dust.ownership.creator.profile_url
+        == "https://www.linkedin.com/in/d-uday-surya-tej-a955a5379"
+    )
+
+    assert dust.ownership.installation.installation_id is not None
+    assert dust.ownership.installation.primary_user is None
+    assert dust.ownership.installation.primary_user_confirmed is False
+    

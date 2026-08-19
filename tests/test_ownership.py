@@ -1,11 +1,14 @@
 from uuid import UUID
+from dust_core import ownership
 from dust_core.creator_metadata import CREATOR_LINKEDIN, CREATOR_NAME
 import pytest
+from dust_core.ownership import OwnershipState
 
 from dust_core.ownership import (
     CreatorIdentity,
     DUSTOwnership,
     InstallationIdentity,
+    OwnershipState,
 )
 
 
@@ -22,12 +25,14 @@ def test_primary_user_confirmation():
     installation = InstallationIdentity.create()
 
     assert installation.primary_user is None
-    assert installation.primary_user_confirmed is False
+    assert installation.state == OwnershipState.UNINITIALIZED
+    assert installation.pending_primary_user is None
 
     installation.confirm_primary_user("Surya")
 
     assert installation.primary_user == "Surya"
-    assert installation.primary_user_confirmed is True
+    assert installation.state == OwnershipState.INITIALIZED
+    assert installation.pending_primary_user is None
 
 
 def test_empty_primary_user_is_rejected():
@@ -76,7 +81,8 @@ def test_dust_ownership_create():
     )
 
     assert ownership.installation.primary_user is None
-    assert ownership.installation.primary_user_confirmed is False
+    assert ownership.installation.state == OwnershipState.UNINITIALIZED
+    assert ownership.installation.pending_primary_user is None
     assert ownership.installation.installation_id is not None
 
 def test_dust_ownership_confirms_primary_user():
@@ -85,7 +91,7 @@ def test_dust_ownership_confirms_primary_user():
     ownership.installation.confirm_primary_user("Alex")
 
     assert ownership.installation.primary_user == "Alex"
-    assert ownership.installation.primary_user_confirmed is True
+    assert ownership.installation.state == OwnershipState.INITIALIZED
 
 def test_installation_identity_initialization_state():
     ownership = DUSTOwnership.create()
@@ -95,3 +101,97 @@ def test_installation_identity_initialization_state():
     ownership.installation.confirm_primary_user("Alex")
 
     assert ownership.installation.is_initialized is True
+
+def test_primary_user_transfer_flow():
+    ownership = DUSTOwnership.create()
+
+    ownership.installation.confirm_primary_user("Alex")
+
+    assert ownership.installation.state == OwnershipState.INITIALIZED
+    assert ownership.installation.primary_user == "Alex"
+
+    ownership.installation.request_primary_user_transfer("Sam")
+
+    assert (
+        ownership.installation.state
+        == OwnershipState.TRANSFER_PENDING
+    )
+    assert ownership.installation.primary_user == "Alex"
+    assert ownership.installation.pending_primary_user == "Sam"
+
+    ownership.installation.confirm_primary_user_transfer()
+
+    assert ownership.installation.state == OwnershipState.INITIALIZED
+    assert ownership.installation.primary_user == "Sam"
+    assert ownership.installation.pending_primary_user is None
+
+
+def test_transfer_cannot_be_confirmed_without_pending_transfer():
+    ownership = DUSTOwnership.create()
+
+    with pytest.raises(RuntimeError):
+        ownership.installation.confirm_primary_user_transfer()
+
+
+def test_transfer_requires_initialized_installation():
+    ownership = DUSTOwnership.create()
+
+    with pytest.raises(RuntimeError):
+        ownership.installation.request_primary_user_transfer("Sam")
+
+
+def test_primary_user_cannot_be_reinitialized():
+    ownership = DUSTOwnership.create()
+
+    ownership.installation.confirm_primary_user("Alex")
+
+    with pytest.raises(RuntimeError):
+        ownership.installation.confirm_primary_user("Sam")
+
+    assert ownership.installation.primary_user == "Alex"
+
+def test_primary_user_transfer_flow():
+    ownership = DUSTOwnership.create()
+
+    ownership.installation.confirm_primary_user("Alex")
+
+    assert ownership.installation.state == OwnershipState.INITIALIZED
+    assert ownership.installation.primary_user == "Alex"
+
+    ownership.installation.request_primary_user_transfer("Sam")
+
+    assert (
+        ownership.installation.state
+        == OwnershipState.TRANSFER_PENDING
+    )
+    assert ownership.installation.primary_user == "Alex"
+    assert ownership.installation.pending_primary_user == "Sam"
+
+    ownership.installation.confirm_primary_user_transfer()
+
+    assert ownership.installation.state == OwnershipState.INITIALIZED
+    assert ownership.installation.primary_user == "Sam"
+    assert ownership.installation.pending_primary_user is None
+
+def test_transfer_cannot_be_confirmed_without_pending_transfer():
+    ownership = DUSTOwnership.create()
+
+    with pytest.raises(RuntimeError):
+        ownership.installation.confirm_primary_user_transfer()
+
+def test_transfer_requires_initialized_installation():
+    ownership = DUSTOwnership.create()
+
+    with pytest.raises(RuntimeError):
+        ownership.installation.request_primary_user_transfer("Sam")
+
+def test_primary_user_cannot_be_reinitialized():
+    ownership = DUSTOwnership.create()
+
+    ownership.installation.confirm_primary_user("Alex")
+
+    with pytest.raises(RuntimeError):
+        ownership.installation.confirm_primary_user("Sam")
+
+    assert ownership.installation.primary_user == "Alex"
+    assert ownership.installation.state == OwnershipState.INITIALIZED

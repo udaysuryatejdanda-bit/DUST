@@ -7,6 +7,8 @@ from .runtime import RuntimeState, can_transition
 from .platform import Platform
 from .component_manager import ComponentManager
 from .self_awareness import DUSTSelfState
+from .ownership import DUSTOwnership
+from .ownership_service import OwnershipService
 
 class DUSTCore:
     """Core engine for DUST."""
@@ -17,6 +19,7 @@ class DUSTCore:
       config: DUSTConfig,
       inference_service: InferenceService | None = None,
       component_manager: ComponentManager | None = None,
+      ownership: DUSTOwnership | None = None, 
      ):
         
         self.name = config.name
@@ -28,6 +31,12 @@ class DUSTCore:
         self.events: list[DUSTEvent] = []
         self.inference_service = inference_service
         self.component_manager = component_manager
+        self.ownership = ownership
+        self.ownership_service = (
+             OwnershipService(ownership)
+             if ownership is not None
+             else None
+        )
 
     def status(self) -> str:
         return "DUST core is operational."
@@ -48,14 +57,36 @@ class DUSTCore:
 
         identity = self.inference_service.identity
 
+        if self.ownership is None:
+            creator_name = "Unknown"
+            primary_user = None
+            primary_user_confirmed = False
+        else:
+            creator_name = self.ownership.creator.name
+            primary_user = self.ownership.installation.primary_user
+            primary_user_confirmed = (
+            self.ownership.installation.primary_user_confirmed
+            )
+
         return DUSTSelfState.from_runtime(
             identity_name=identity.name,
             platform=self.platform_name(),
             runtime_state=self.runtime_state,
             current_model=identity.current_model,
             backend=identity.model_backend,
+            creator_name=creator_name,
+            primary_user=primary_user,
+            primary_user_confirmed=primary_user_confirmed,
         )
-    
+    def get_ownership(self) -> OwnershipService:
+        """Return the DUST ownership service."""
+        if self.ownership_service is None:
+            raise RuntimeError(
+                "DUST ownership is not configured."
+            )
+
+        return self.ownership_service
+
     def ask(
         self,
         prompt: str,

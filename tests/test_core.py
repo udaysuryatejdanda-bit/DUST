@@ -8,7 +8,9 @@ from unittest.mock import Mock
 
 from dust_core.inference import InferenceMode
 from dust_core.inference_service import InferenceService
+from dust_core.ownership import DUSTOwnership
 
+ 
 def test_dust_core_status():
     dust = DUSTCore(WindowsPlatform(), DUSTConfig())
 
@@ -411,11 +413,15 @@ def test_dust_core_self_state():
 
     service = InferenceService(ai)
 
+    ownership = DUSTOwnership.create()
+    ownership.installation.confirm_primary_user("Alex") 
+    
     dust = DUSTCore(
         WindowsPlatform(),
         DUSTConfig(),
         service,
         manager,
+        ownership,
     )
 
     dust.start()
@@ -427,6 +433,10 @@ def test_dust_core_self_state():
     assert state.runtime_state == RuntimeState.RUNNING
     assert state.current_model == "qwen3:8b-q4_K_M"
     assert state.backend == "Ollama"
+
+    assert state.creator_name == "D. UDAY SURYA TEJ"
+    assert state.primary_user == "Alex"
+    assert state.primary_user_confirmed is True
 
     assert state.capabilities.local_inference is True
     assert state.capabilities.normal_inference is True
@@ -440,3 +450,20 @@ def test_dust_core_self_state():
     assert state.capabilities.model_switching is False
 
     dust.stop()
+
+def test_dust_core_exposes_ownership_service():
+    ownership = DUSTOwnership.create()
+
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+        None,
+        None,
+        ownership,
+    )
+
+    service = dust.get_ownership()
+
+    assert service.creator_name == "D. UDAY SURYA TEJ"
+    assert service.primary_user is None
+    assert service.is_initialized() is False

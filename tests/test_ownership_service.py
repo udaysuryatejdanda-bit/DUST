@@ -1,3 +1,4 @@
+import pytest
 from dust_core.ownership import DUSTOwnership
 from dust_core.ownership_service import OwnershipService
 
@@ -45,3 +46,14 @@ def test_creator_can_also_be_primary_user():
 
     assert service.is_creator("D. UDAY SURYA TEJ") is True
     assert service.is_primary_user("D. UDAY SURYA TEJ") is True
+
+def test_primary_user_cannot_be_reinitialized():
+    ownership = DUSTOwnership.create()
+    service = OwnershipService(ownership)
+
+    service.initialize("Alex")
+
+    with pytest.raises(RuntimeError):
+        service.initialize("Bob")
+
+    assert service.primary_user == "Alex"
