@@ -1,5 +1,5 @@
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
+from dust_core.creator_metadata import CREATOR_LINKEDIN, CREATOR_NAME
 from dust_core.creator_verification import (
     CreatorRecord,
     verify_creator_record,
@@ -11,8 +11,8 @@ def test_creator_record_verifies():
     public_key = private_key.public_key()
 
     unsigned = CreatorRecord(
-        name="Surya",
-        profile_url="https://www.linkedin.com/",
+        name=CREATOR_NAME,
+        profile_url=CREATOR_LINKEDIN,
         signature=b"",
     )
 
@@ -46,3 +46,10 @@ def test_modified_creator_record_fails_verification():
     )
 
     assert verify_creator_record(modified, public_key) is False
+
+def test_dust_creator_metadata():
+    assert CREATOR_NAME == "D. UDAY SURYA TEJ"
+    assert (
+        CREATOR_LINKEDIN
+        == "https://www.linkedin.com/in/d-uday-surya-tej-a955a5379"
+    )
