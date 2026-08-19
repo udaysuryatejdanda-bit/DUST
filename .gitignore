@@ -8,3 +8,7 @@ env/
 .ipynb_checkpoints/
 .pytest_cache/
 *.egg-info/
+# DUST creator signing secrets
+creator_private_key*
+*.creator.key
+*.creator.pem
