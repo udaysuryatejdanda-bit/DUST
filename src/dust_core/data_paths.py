@@ -27,3 +27,13 @@ class DUSTDataPaths:
     def memory_directory(self) -> Path:
         """Return the future persistent-memory directory."""
         return self.root / "memory"
+
+    @property
+    def memory_file(self) -> Path:
+        """Return the path used for persistent memories."""
+        return self.memory_directory / "memories.json"
+
+    @property
+    def conversation_archive_file(self) -> Path:
+        """Return the raw conversation archive path."""
+        return self.root / "conversation_archive.jsonl"
