@@ -1,5 +1,7 @@
 from datetime import date, datetime, timezone
 
+import pytest
+
 from dust_core.conversation_memory import (
     ConversationMemoryStore,
     DailyConversationMemory,
@@ -99,3 +101,42 @@ def test_daily_conversation_memory_uses_utc_creation_time():
 
     assert memory.created_at.tzinfo == timezone.utc
     assert isinstance(memory.created_at, datetime)
+
+def test_conversation_memory_store_persists(tmp_path):
+    path = tmp_path / "conversation_memories.json"
+
+    store = ConversationMemoryStore.load_or_create(path)
+
+    memory = DailyConversationMemory(
+        period_date=date(2026, 8, 20),
+        summary="Worked on DUST.",
+        important_facts=("DUST creator is Surya.",),
+        decisions=("Use daily compression.",),
+        open_topics=("Memory retrieval.",),
+    )
+
+    store.add(memory)
+    store.save()
+
+    loaded = ConversationMemoryStore.load(path)
+
+    assert loaded.get(date(2026, 8, 20)) == memory
+
+
+def test_conversation_memory_store_rejects_bad_schema(tmp_path):
+    path = tmp_path / "conversation_memories.json"
+
+    path.write_text(
+        '{"schema_version": 999, "memories": []}',
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError):
+        ConversationMemoryStore.load(path)
+
+
+def test_conversation_memory_store_missing_file(tmp_path):
+    path = tmp_path / "missing.json"
+
+    with pytest.raises(FileNotFoundError):
+        ConversationMemoryStore.load(path)

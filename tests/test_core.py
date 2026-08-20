@@ -9,6 +9,10 @@ from unittest.mock import Mock
 from dust_core.inference import InferenceMode
 from dust_core.inference_service import InferenceService
 from dust_core.ownership import DUSTOwnership
+from dust_core.conversation_consolidation_service import (
+    ConversationConsolidationService,
+)
+from dust_core.conversation_startup import ConversationStartup
 
  
 def test_dust_core_status():
@@ -510,3 +514,80 @@ def test_dust_core_initializes_and_persists_primary_user(tmp_path):
     loaded = store.load()
 
     assert loaded.installation.primary_user == "Alex"
+
+def test_dust_core_exposes_conversation_consolidation_service():
+    service = Mock(
+        spec=ConversationConsolidationService
+    )
+
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        service,
+    )
+
+    assert (
+        dust.get_conversation_consolidation_service()
+        is service
+    )
+
+def test_dust_core_runs_conversation_startup():
+    startup = Mock(
+        spec=ConversationStartup
+    )
+
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        startup,
+    )
+
+    dust.start()
+
+    startup.consolidate_if_due.assert_called_once()
+
+def test_dust_core_memory_failure_does_not_prevent_startup():
+    startup = Mock(
+        spec=ConversationStartup
+    )
+
+    startup.consolidate_if_due.side_effect = RuntimeError(
+        "Summarization failed."
+    )
+
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        startup,
+    )
+
+    dust.start()
+
+    assert dust.state() == RuntimeState.RUNNING
+    assert len(dust.get_errors()) == 1
+    assert "Conversation consolidation failed" in (
+        dust.get_errors()[0].message
+    )

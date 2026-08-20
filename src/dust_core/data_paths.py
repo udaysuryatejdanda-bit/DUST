@@ -37,3 +37,21 @@ class DUSTDataPaths:
     def conversation_archive_file(self) -> Path:
         """Return the raw conversation archive path."""
         return self.root / "conversation_archive.jsonl"
+
+    @property
+    def conversation_memory_directory(self) -> Path:
+        """Return the directory for compressed conversation memories."""
+        return self.root / "conversation_memory"
+
+    @property
+    def conversation_memory_file(self) -> Path:
+        """Return the persistent daily conversation-memory file."""
+        return (
+            self.conversation_memory_directory
+            / "conversation_memories.json"
+        )
+
+    @property
+    def consolidation_ledger_file(self) -> Path:
+        """Return the persistent consolidation ledger path."""
+        return self.root / "consolidation_ledger.json"

@@ -8,7 +8,18 @@ from .qwen_model import QwenModel
 from .self_state_provider import SelfStateProvider
 from .windows_platform import WindowsPlatform
 from .ownership_store import OwnershipStore
-from dust_core import ownership_store
+from .data_paths import DUSTDataPaths
+from .conversation_archive import ConversationArchive
+from .conversation_memory import ConversationMemoryStore
+from .conversation_consolidation_store import (
+    ConversationConsolidationStore,
+)
+from .conversation_consolidator import ConversationConsolidator
+from .local_summarizer import LocalConversationSummarizer
+from .conversation_consolidation_service import (
+    ConversationConsolidationService,
+)
+from .conversation_startup import ConversationStartup
 
 def create_dust() -> DUSTCore:
     """Create a fully configured DUST instance."""
@@ -22,6 +33,42 @@ def create_dust() -> DUSTCore:
 
     ownership_store = OwnershipStore()
     ownership = ownership_store.load_or_create()
+    data_paths = DUSTDataPaths()
+
+    conversation_archive = ConversationArchive(
+        data_paths.conversation_archive_file
+    )
+
+    conversation_memory_store = ConversationMemoryStore.load_or_create(
+        data_paths.conversation_memory_file
+    )
+
+    conversation_consolidation_store = (
+        ConversationConsolidationStore.load_or_create(
+            data_paths.consolidation_ledger_file
+        )
+    )
+
+    conversation_consolidator = ConversationConsolidator(
+        conversation_archive
+    )
+
+    local_summarizer = LocalConversationSummarizer(
+        ai_component
+    )
+
+    conversation_consolidation_service = (
+        ConversationConsolidationService(
+            archive=conversation_archive,
+            consolidator=conversation_consolidator,
+            summarizer=local_summarizer,
+            memory_store=conversation_memory_store,
+            consolidation_store=conversation_consolidation_store,
+        )
+    )
+    conversation_startup = ConversationStartup(
+        conversation_consolidation_service
+    )
 
     component_manager = ComponentManager()
     component_manager.register(ai_component)
@@ -38,8 +85,12 @@ def create_dust() -> DUSTCore:
         component_manager,
         ownership,
         ownership_store,
+        conversation_archive,
+        conversation_memory_store,
+        conversation_consolidation_store,
+        conversation_consolidation_service,
+        conversation_startup,
     )
-
     self_state_provider = SelfStateProvider(dust.self_state)
     inference_service.set_self_state_provider(self_state_provider)
 

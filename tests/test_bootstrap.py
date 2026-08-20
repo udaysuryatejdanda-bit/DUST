@@ -116,3 +116,25 @@ def test_bootstrap_ownership_persistence(monkeypatch, tmp_path: Path):
     )
 
     assert second.ownership.installation.is_initialized is True
+
+def test_create_dust_has_conversation_memory_system():
+    dust = create_dust()
+
+    assert dust.conversation_archive is not None
+    assert dust.conversation_memory_store is not None
+    assert dust.conversation_consolidation_store is not None
+    assert (
+        dust.conversation_consolidation_service
+        is not None
+    )
+
+def test_create_dust_has_conversation_startup():
+    from dust_core.conversation_startup import ConversationStartup
+
+    dust = create_dust()
+
+    assert dust.conversation_startup is not None
+    assert isinstance(
+        dust.conversation_startup,
+        ConversationStartup,
+    )

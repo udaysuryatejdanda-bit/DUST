@@ -10,6 +10,15 @@ from .self_awareness import DUSTSelfState
 from .ownership import DUSTOwnership
 from .ownership_service import OwnershipService
 from .ownership_store import OwnershipStore
+from .conversation_archive import ConversationArchive
+from .conversation_consolidation_service import (
+    ConversationConsolidationService,
+)
+from .conversation_memory import ConversationMemoryStore
+from .conversation_consolidation_store import (
+    ConversationConsolidationStore,
+)
+from .conversation_startup import ConversationStartup
 
 class DUSTCore:
     """Core engine for DUST."""
@@ -22,7 +31,11 @@ class DUSTCore:
       component_manager: ComponentManager | None = None,
       ownership: DUSTOwnership | None = None,
       ownership_store: OwnershipStore | None = None,
-
+      conversation_archive: ConversationArchive | None = None,
+      conversation_memory_store: ConversationMemoryStore | None = None,
+      conversation_consolidation_store: ConversationConsolidationStore | None = None,
+      conversation_consolidation_service: ConversationConsolidationService | None = None,
+      conversation_startup: ConversationStartup | None = None,
      ):
         
         self.name = config.name
@@ -36,6 +49,13 @@ class DUSTCore:
         self.component_manager = component_manager
         self.ownership = ownership
         self.ownership_store = ownership_store
+        self.conversation_archive = conversation_archive
+        self.conversation_memory_store = conversation_memory_store
+        self.conversation_consolidation_store = conversation_consolidation_store
+        self.conversation_consolidation_service = (
+    conversation_consolidation_service
+)
+        self.conversation_startup = conversation_startup
         self.ownership_service = (
              OwnershipService(ownership)
              if ownership is not None
@@ -225,6 +245,8 @@ class DUSTCore:
             "DUST runtime started.",
         )
 
+        self.run_conversation_startup()
+
     def stop(self) -> None:
         """Stop the DUST runtime."""
         self._transition(RuntimeState.STOPPING)
@@ -238,3 +260,29 @@ class DUSTCore:
             EventType.STOPPED,
             "DUST runtime stopped.",
         )
+
+    def get_conversation_consolidation_service(
+    self,
+    ) -> ConversationConsolidationService:
+        """Return the conversation consolidation service."""
+        if self.conversation_consolidation_service is None:
+            raise RuntimeError(
+                "Conversation consolidation is not configured."
+            )
+
+        return self.conversation_consolidation_service
+
+    def run_conversation_startup(self) -> None:
+        """Run overdue conversation consolidation without blocking startup."""
+        if self.conversation_startup is None:
+            return
+
+        try:
+            self.conversation_startup.consolidate_if_due(
+                datetime.now(timezone.utc)
+            )
+        except Exception as exc:
+            self._emit_event(
+                EventType.ERROR,
+                f"Conversation consolidation failed: {exc}",
+            )
