@@ -1,0 +1,29 @@
+from pathlib import Path
+
+from platformdirs import user_data_dir
+
+
+class DUSTDataPaths:
+    """Resolve DUST's platform-appropriate local data paths."""
+
+    APP_NAME = "DUST"
+
+    def __init__(self, root: Path | None = None):
+        self._root = root or Path(
+            user_data_dir(self.APP_NAME)
+        )
+
+    @property
+    def root(self) -> Path:
+        """Return DUST's local data directory."""
+        return self._root
+
+    @property
+    def ownership_file(self) -> Path:
+        """Return the path used for persistent ownership."""
+        return self.root / "ownership.json"
+
+    @property
+    def memory_directory(self) -> Path:
+        """Return the future persistent-memory directory."""
+        return self.root / "memory"

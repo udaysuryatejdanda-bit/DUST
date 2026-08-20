@@ -7,6 +7,7 @@ from dust_core.inference import InferenceMode
 
 def test_cli_normal_and_deep_modes():
     core = Mock(spec=DUSTCore)
+    core.needs_ownership_initialization.return_value = False
     core.ask.return_value = "test response"
 
     cli = DUSTCLI(core)
@@ -41,6 +42,7 @@ def test_cli_normal_and_deep_modes():
 
 def test_cli_ignores_empty_input():
     core = Mock(spec=DUSTCore)
+    core.needs_ownership_initialization.return_value = False
     cli = DUSTCLI(core)
 
     with patch(
@@ -58,7 +60,7 @@ def test_cli_ignores_empty_input():
 
 def test_cli_clear_conversation():
     core = Mock(spec=DUSTCore)
-
+    core.needs_ownership_initialization.return_value = False
     cli = DUSTCLI(core)
 
     with patch(
@@ -73,3 +75,62 @@ def test_cli_clear_conversation():
 
     core.clear_conversation.assert_called_once()
     mock_print.assert_any_call("Conversation cleared.")
+
+def test_cli_initializes_primary_user():
+    core = Mock(spec=DUSTCore)
+
+    core.needs_ownership_initialization.return_value = True
+
+    cli = DUSTCLI(core)
+
+    with patch(
+        "builtins.input",
+        side_effect=[
+            "Alex",
+            "yes",
+            "/exit",
+        ],
+    ):
+        with patch("builtins.print"):
+            cli.run()
+
+    core.initialize_primary_user.assert_called_once_with("Alex")
+
+def test_cli_skips_primary_user_initialization_when_initialized():
+    core = Mock(spec=DUSTCore)
+
+    core.needs_ownership_initialization.return_value = False
+
+    cli = DUSTCLI(core)
+
+    with patch(
+        "builtins.input",
+        side_effect=[
+            "/exit",
+        ],
+    ):
+        with patch("builtins.print"):
+            cli.run()
+
+    core.initialize_primary_user.assert_not_called()
+
+def test_cli_retries_primary_user_confirmation():
+    core = Mock(spec=DUSTCore)
+    core.needs_ownership_initialization.return_value = True
+
+    cli = DUSTCLI(core)
+
+    with patch(
+        "builtins.input",
+        side_effect=[
+            "Alex",
+            "no",
+            "Alex",
+            "yes",
+            "/exit",
+        ],
+    ):
+        with patch("builtins.print"):
+            cli.run()
+
+    core.initialize_primary_user.assert_called_once_with("Alex")

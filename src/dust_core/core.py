@@ -9,6 +9,7 @@ from .component_manager import ComponentManager
 from .self_awareness import DUSTSelfState
 from .ownership import DUSTOwnership
 from .ownership_service import OwnershipService
+from .ownership_store import OwnershipStore
 
 class DUSTCore:
     """Core engine for DUST."""
@@ -19,7 +20,9 @@ class DUSTCore:
       config: DUSTConfig,
       inference_service: InferenceService | None = None,
       component_manager: ComponentManager | None = None,
-      ownership: DUSTOwnership | None = None, 
+      ownership: DUSTOwnership | None = None,
+      ownership_store: OwnershipStore | None = None,
+
      ):
         
         self.name = config.name
@@ -32,6 +35,7 @@ class DUSTCore:
         self.inference_service = inference_service
         self.component_manager = component_manager
         self.ownership = ownership
+        self.ownership_store = ownership_store
         self.ownership_service = (
              OwnershipService(ownership)
              if ownership is not None
@@ -86,6 +90,30 @@ class DUSTCore:
             )
 
         return self.ownership_service
+
+    def needs_ownership_initialization(self) -> bool:
+        """Return whether DUST needs first-run primary-user setup."""
+        if self.ownership_service is None:
+            raise RuntimeError(
+                "DUST ownership is not configured."
+            )
+
+        return self.ownership_service.needs_initialization()
+
+    def initialize_primary_user(self, name: str) -> None:
+        """Initialize and persist the primary user for this installation."""
+        if self.ownership_service is None:
+            raise RuntimeError(
+                "DUST ownership is not configured."
+            )
+
+        if self.ownership_store is None:
+            raise RuntimeError(
+                "DUST ownership store is not configured."
+            )
+
+        self.ownership_service.initialize(name)
+        self.ownership_store.save(self.ownership)
 
     def ask(
         self,

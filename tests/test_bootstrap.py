@@ -3,6 +3,9 @@ from dust_core.bootstrap import create_dust
 from dust_core.inference_service import InferenceService
 from dust_core.identity import DUSTIdentity
 from dust_core.runtime import RuntimeState
+from pathlib import Path
+
+from dust_core.ownership_store import OwnershipStore
 
 def test_create_dust():
     dust = create_dust()
@@ -34,7 +37,6 @@ def test_create_dust_has_dust_identity():
         dust.inference_service.identity.backend_is_replaceable
         is True
     )
-    assert dust.inference_service.identity.backend_is_replaceable is True
 
 def test_create_dust_has_live_self_state_provider():
     dust = create_dust()
@@ -51,7 +53,19 @@ def test_create_dust_has_live_self_state_provider():
     assert state.current_model == "qwen3:8b-q4_K_M"
     assert state.backend == "Ollama"
 
-def test_create_dust_has_ownership():
+def test_create_dust_has_ownership(monkeypatch, tmp_path):
+    from dust_core.ownership_store import OwnershipStore
+
+    ownership_path = tmp_path / "ownership.json"
+
+    def temporary_ownership_store():
+        return OwnershipStore(ownership_path)
+
+    monkeypatch.setattr(
+        "dust_core.bootstrap.OwnershipStore",
+        temporary_ownership_store,
+    )
+
     dust = create_dust()
 
     assert dust.ownership is not None
@@ -64,4 +78,41 @@ def test_create_dust_has_ownership():
     assert dust.ownership.installation.installation_id is not None
     assert dust.ownership.installation.primary_user is None
     assert dust.ownership.installation.primary_user_confirmed is False
-    
+
+def test_bootstrap_ownership_persistence(monkeypatch, tmp_path: Path):
+    ownership_path = tmp_path / "ownership.json"
+
+    def temporary_ownership_store():
+        return OwnershipStore(ownership_path)
+
+    monkeypatch.setattr(
+        "dust_core.bootstrap.OwnershipStore",
+        temporary_ownership_store,
+    )
+
+    first = create_dust()
+
+    first.ownership.installation.confirm_primary_user(
+        "D. UDAY SURYA TEJ"
+    )
+
+    original_installation_id = (
+        first.ownership.installation.installation_id
+    )
+
+    first_store = OwnershipStore(ownership_path)
+    first_store.save(first.ownership)
+
+    second = create_dust()
+
+    assert (
+        second.ownership.installation.installation_id
+        == original_installation_id
+    )
+
+    assert (
+        second.ownership.installation.primary_user
+        == "D. UDAY SURYA TEJ"
+    )
+
+    assert second.ownership.installation.is_initialized is True

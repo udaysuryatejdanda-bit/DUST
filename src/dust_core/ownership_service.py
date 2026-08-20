@@ -40,6 +40,10 @@ class OwnershipService:
 
         return self._ownership.installation.is_initialized
 
+    def needs_initialization(self) -> bool:
+        """Return whether this installation still needs initialization."""
+        return not self.is_initialized()
+
     def is_creator(self, name: str) -> bool:
         """Return whether a name matches the DUST creator."""
         return name.strip() == self._ownership.creator.name

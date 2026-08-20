@@ -467,3 +467,46 @@ def test_dust_core_exposes_ownership_service():
     assert service.creator_name == "D. UDAY SURYA TEJ"
     assert service.primary_user is None
     assert service.is_initialized() is False
+
+def test_dust_core_detects_ownership_initialization():
+    ownership = DUSTOwnership.create()
+
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+        None,
+        None,
+        ownership,
+    )
+
+    assert dust.needs_ownership_initialization() is True
+
+    dust.get_ownership().initialize("Alex")
+
+    assert dust.needs_ownership_initialization() is False
+
+def test_dust_core_initializes_and_persists_primary_user(tmp_path):
+    from dust_core.ownership_store import OwnershipStore
+
+    ownership = DUSTOwnership.create()
+    store = OwnershipStore(tmp_path / "ownership.json")
+
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+        None,
+        None,
+        ownership,
+        store,
+    )
+
+    assert dust.needs_ownership_initialization() is True
+
+    dust.initialize_primary_user("Alex")
+
+    assert dust.needs_ownership_initialization() is False
+    assert dust.get_ownership().primary_user == "Alex"
+
+    loaded = store.load()
+
+    assert loaded.installation.primary_user == "Alex"

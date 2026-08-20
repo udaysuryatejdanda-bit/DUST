@@ -9,8 +9,40 @@ class DUSTCLI:
         self.core = core
         self.mode = InferenceMode.NORMAL
 
+    def _initialize_primary_user(self) -> None:
+        """Initialize the primary user for a fresh DUST installation."""
+        print("DUST first-run initialization.")
+        print("This installation does not have a primary user yet.")
+
+        while True:
+            name = input("Primary user name: ").strip()
+
+            if not name:
+                print("Primary user name cannot be empty.")
+                continue
+
+            confirmation = input(
+                f'Confirm primary user "{name}"? [yes/no]: '
+            ).strip().lower()
+
+            if confirmation == "yes":
+                self.core.initialize_primary_user(name)
+                print(
+                    f"Primary user established: {name}"
+                )
+                return
+
+            if confirmation == "no":
+                print("Let's try again.")
+                continue
+
+            print("Please answer yes or no.")
+
     def run(self) -> None:
         """Run the interactive DUST command loop."""
+        if self.core.needs_ownership_initialization():
+            self._initialize_primary_user()
+            
         while True:
             try:
                 prompt = input("DUST> ")
