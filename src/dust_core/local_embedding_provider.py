@@ -4,7 +4,7 @@ from .memory_retriever import EmbeddingProvider
 
 
 class MultilingualE5EmbeddingProvider(EmbeddingProvider):
-    """Generate local multilingual E5 embeddings on CPU."""
+    """Generate local multilingual E5 embeddings lazily on CPU."""
 
     MODEL_NAME = "intfloat/multilingual-e5-small"
 
@@ -13,20 +13,25 @@ class MultilingualE5EmbeddingProvider(EmbeddingProvider):
         model: Any | None = None,
         device: str = "cpu",
     ) -> None:
-        if model is None:
-            from sentence_transformers import SentenceTransformer
-
-            model = SentenceTransformer(
-                self.MODEL_NAME,
-                device=device,
-            )
-
         self._model = model
+        self._device = device
 
     @property
     def model_name(self) -> str:
         """Return the embedding model identifier."""
         return self.MODEL_NAME
+
+    def _get_model(self) -> Any:
+        """Load the embedding model on first use."""
+        if self._model is None:
+            from sentence_transformers import SentenceTransformer
+
+            self._model = SentenceTransformer(
+                self.MODEL_NAME,
+                device=self._device,
+            )
+
+        return self._model
 
     def embed_query(
         self,
@@ -38,7 +43,7 @@ class MultilingualE5EmbeddingProvider(EmbeddingProvider):
                 "Cannot embed empty text."
             )
 
-        embedding = self._model.encode(
+        embedding = self._get_model().encode(
             f"query: {text}",
             normalize_embeddings=True,
         )
@@ -58,7 +63,7 @@ class MultilingualE5EmbeddingProvider(EmbeddingProvider):
                 "Cannot embed empty text."
             )
 
-        embedding = self._model.encode(
+        embedding = self._get_model().encode(
             f"passage: {text}",
             normalize_embeddings=True,
         )

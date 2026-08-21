@@ -20,6 +20,14 @@ from .conversation_consolidation_service import (
     ConversationConsolidationService,
 )
 from .conversation_startup import ConversationStartup
+from .memory import MemoryStore
+
+from .memory import MemoryStore
+from .memory_embedding_store import MemoryEmbeddingStore
+from .memory_retriever import MemoryRetriever
+from .local_embedding_provider import (
+    MultilingualE5EmbeddingProvider,
+)
 
 def create_dust() -> DUSTCore:
     """Create a fully configured DUST instance."""
@@ -42,6 +50,25 @@ def create_dust() -> DUSTCore:
     conversation_memory_store = ConversationMemoryStore.load_or_create(
         data_paths.conversation_memory_file
     )
+    memory_store = MemoryStore.load_or_create(
+        data_paths.memory_file
+    )
+
+    embedding_store = MemoryEmbeddingStore.load_or_create(
+        data_paths.embedding_file
+    )
+
+    embedding_provider = MultilingualE5EmbeddingProvider(
+        device="cpu"
+    )
+
+    memory_retriever = MemoryRetriever(
+        conversation_memory_store=conversation_memory_store,
+        memory_store=memory_store,
+        embedding_provider=embedding_provider,
+        embedding_store=embedding_store,
+    )
+    
 
     conversation_consolidation_store = (
         ConversationConsolidationStore.load_or_create(
@@ -74,25 +101,28 @@ def create_dust() -> DUSTCore:
     component_manager.register(ai_component)
 
     inference_service = InferenceService(
-        ai_component,
-        identity,
-        conversation_archive=conversation_archive,
-   )
+    ai_component,
+    identity,
+    conversation_archive=conversation_archive,
+    memory_retriever=memory_retriever,
+)
 
     dust = DUSTCore(
-        platform,
-        config,
-        inference_service,
-        component_manager,
-        ownership,
-        ownership_store,
-        conversation_archive,
-        conversation_memory_store,
-        conversation_consolidation_store,
-        conversation_consolidation_service,
-        conversation_startup,
-    )
+       platform,
+       config,
+       inference_service,
+       component_manager,
+       ownership,
+       ownership_store,
+       conversation_archive,
+       conversation_memory_store,
+       memory_store,
+       conversation_consolidation_store,
+       conversation_consolidation_service,
+       conversation_startup,
+)
     self_state_provider = SelfStateProvider(dust.self_state)
     inference_service.set_self_state_provider(self_state_provider)
 
     return dust
+

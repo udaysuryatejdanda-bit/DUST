@@ -2,7 +2,6 @@ from pathlib import Path
 
 from platformdirs import user_data_dir
 
-
 class DUSTDataPaths:
     """Resolve DUST's platform-appropriate local data paths."""
 
@@ -55,3 +54,42 @@ class DUSTDataPaths:
     def consolidation_ledger_file(self) -> Path:
         """Return the persistent consolidation ledger path."""
         return self.root / "consolidation_ledger.json"
+
+    @property
+    def embedding_directory(self) -> Path:
+        """Return the directory for persisted memory embeddings."""
+        return self.root / "embeddings"
+
+    @property
+    def embedding_file(self) -> Path:
+        """Return the persistent memory embedding store path."""
+        return (
+            self.embedding_directory
+            / "memory_embeddings.json"
+        )
+    
+    @property
+    def embedding_directory(self) -> Path:
+        """Return the directory for persisted memory embeddings."""
+        return self.root / "embeddings"
+
+    @property
+    def embedding_file(self) -> Path:
+        """Return the persistent memory embedding store path."""
+        return (
+            self.embedding_directory
+            / "memory_embeddings.json"
+        )
+
+    @property
+    def embedding_directory(self) -> Path:
+        """Return the directory for persisted memory embeddings."""
+        return self.root / "embeddings"
+
+    @property
+    def embedding_file(self) -> Path:
+        """Return the persistent memory embedding store path."""
+        return (
+            self.embedding_directory
+            / "memory_embeddings.json"
+        )

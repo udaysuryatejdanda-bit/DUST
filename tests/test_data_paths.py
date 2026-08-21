@@ -34,3 +34,18 @@ def test_dust_data_paths_include_memory_storage(tmp_path):
         == tmp_path
         / "consolidation_ledger.json"
     )
+
+def test_embedding_paths(tmp_path: Path):
+    paths = DUSTDataPaths(tmp_path)
+
+    assert (
+        paths.embedding_directory
+        == tmp_path / "embeddings"
+    )
+
+    assert (
+        paths.embedding_file
+        == tmp_path
+        / "embeddings"
+        / "memory_embeddings.json"
+    )

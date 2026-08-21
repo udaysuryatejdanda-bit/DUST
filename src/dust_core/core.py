@@ -19,6 +19,7 @@ from .conversation_consolidation_store import (
     ConversationConsolidationStore,
 )
 from .conversation_startup import ConversationStartup
+from .memory import MemoryStore
 
 class DUSTCore:
     """Core engine for DUST."""
@@ -33,6 +34,7 @@ class DUSTCore:
       ownership_store: OwnershipStore | None = None,
       conversation_archive: ConversationArchive | None = None,
       conversation_memory_store: ConversationMemoryStore | None = None,
+      memory_store: MemoryStore | None = None,
       conversation_consolidation_store: ConversationConsolidationStore | None = None,
       conversation_consolidation_service: ConversationConsolidationService | None = None,
       conversation_startup: ConversationStartup | None = None,
@@ -61,7 +63,8 @@ class DUSTCore:
              if ownership is not None
              else None
         )
-
+        self.memory_store = memory_store
+        
     def status(self) -> str:
         return "DUST core is operational."
 

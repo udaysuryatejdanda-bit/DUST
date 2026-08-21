@@ -107,7 +107,7 @@ def test_embedding_provider_rejects_empty_document():
         provider.embed_document("")
 
 
-def test_embedding_provider_uses_cpu_by_default_when_loading():
+def test_embedding_provider_loads_lazily_on_first_use():
     created = {}
 
     class FakeModel:
@@ -122,7 +122,6 @@ def test_embedding_provider_uses_cpu_by_default_when_loading():
         ):
             return [1.0]
 
-    # Temporarily replace the dependency imported inside the provider.
     import sys
     import types
 
@@ -140,14 +139,20 @@ def test_embedding_provider_uses_cpu_by_default_when_loading():
     try:
         provider = MultilingualE5EmbeddingProvider()
 
+        assert created == {}
+
+        embedding = provider.embed_query(
+            "test query"
+        )
+
+        assert embedding == (1.0,)
+
         assert (
             created["model_name"]
             == "intfloat/multilingual-e5-small"
         )
+
         assert created["device"] == "cpu"
-        assert provider.model_name == (
-            "intfloat/multilingual-e5-small"
-        )
     finally:
         if previous is None:
             sys.modules.pop(

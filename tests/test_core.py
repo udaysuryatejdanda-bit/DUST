@@ -521,18 +521,19 @@ def test_dust_core_exposes_conversation_consolidation_service():
     )
 
     dust = DUSTCore(
-        WindowsPlatform(),
-        DUSTConfig(),
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        service,
-    )
-
+    platform=WindowsPlatform(),
+    config=DUSTConfig(),
+    inference_service=None,
+    component_manager=None,
+    ownership=None,
+    ownership_store=None,
+    conversation_archive=None,
+    conversation_memory_store=None,
+    memory_store=None,
+    conversation_consolidation_store=None,
+    conversation_consolidation_service=service,
+    conversation_startup=None,
+)
     assert (
         dust.get_conversation_consolidation_service()
         is service
@@ -544,18 +545,19 @@ def test_dust_core_runs_conversation_startup():
     )
 
     dust = DUSTCore(
-        WindowsPlatform(),
-        DUSTConfig(),
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        startup,
-    )
+    platform=WindowsPlatform(),
+    config=DUSTConfig(),
+    inference_service=None,
+    component_manager=None,
+    ownership=None,
+    ownership_store=None,
+    conversation_archive=None,
+    conversation_memory_store=None,
+    memory_store=None,
+    conversation_consolidation_store=None,
+    conversation_consolidation_service=None,
+    conversation_startup=startup,
+)
 
     dust.start()
 
@@ -571,19 +573,19 @@ def test_dust_core_memory_failure_does_not_prevent_startup():
     )
 
     dust = DUSTCore(
-        WindowsPlatform(),
-        DUSTConfig(),
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        startup,
-    )
-
+    platform=WindowsPlatform(),
+    config=DUSTConfig(),
+    inference_service=None,
+    component_manager=None,
+    ownership=None,
+    ownership_store=None,
+    conversation_archive=None,
+    conversation_memory_store=None,
+    memory_store=None,
+    conversation_consolidation_store=None,
+    conversation_consolidation_service=None,
+    conversation_startup=startup,
+)
     dust.start()
 
     assert dust.state() == RuntimeState.RUNNING

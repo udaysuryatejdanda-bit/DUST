@@ -189,3 +189,25 @@ def test_create_dust_archives_real_conversation(
         == messages[1].session_id
         == str(dust.inference_service.conversation.session_id)
     )
+
+def test_create_dust_has_memory_store():
+    from dust_core.memory import MemoryStore
+
+    dust = create_dust()
+
+    assert dust.memory_store is not None
+    assert isinstance(
+        dust.memory_store,
+        MemoryStore,
+    )
+
+def test_create_dust_has_memory_retriever():
+    from dust_core.memory_retriever import MemoryRetriever
+
+    dust = create_dust()
+
+    assert dust.inference_service.memory_retriever is not None
+    assert isinstance(
+        dust.inference_service.memory_retriever,
+        MemoryRetriever,
+    )
