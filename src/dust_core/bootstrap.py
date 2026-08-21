@@ -76,7 +76,8 @@ def create_dust() -> DUSTCore:
     inference_service = InferenceService(
         ai_component,
         identity,
-    )
+        conversation_archive=conversation_archive,
+   )
 
     dust = DUSTCore(
         platform,

@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from typing import Literal
-
+from uuid import UUID, uuid4
 
 Role = Literal["user", "assistant"]
 
@@ -16,7 +16,7 @@ class ConversationMessage:
 @dataclass
 class ConversationSession:
     """In-memory conversation context for the current DUST session."""
-
+    session_id: UUID = field(default_factory=uuid4)
     messages: list[ConversationMessage] = field(default_factory=list)
 
     def add_user(self, content: str) -> None:

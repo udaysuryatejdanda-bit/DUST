@@ -12,6 +12,7 @@ dependencies = [
     "cryptography",
     "platformdirs",
     "tzdata",
+    "sentence-transformers",
 ]
 
 [tool.setuptools.packages.find]

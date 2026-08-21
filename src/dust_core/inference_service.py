@@ -3,6 +3,7 @@ from .identity import DUSTIdentity
 from .inference import InferenceMode
 from .self_state_provider import SelfStateProvider
 from .conversation import ConversationSession
+from .conversation_archive import ConversationArchive
 
 class InferenceService:
     """Public inference interface for DUST."""
@@ -13,11 +14,18 @@ class InferenceService:
         identity: DUSTIdentity | None = None,
         self_state_provider: SelfStateProvider | None = None,
         conversation: ConversationSession | None = None,
-    ):
+        conversation_archive: ConversationArchive | None = None,
+):
         self._ai_component = ai_component
         self._identity = identity or DUSTIdentity()
         self._self_state_provider = self_state_provider
         self._conversation = conversation or ConversationSession()
+        self._conversation_archive = conversation_archive
+
+    @property
+    def conversation_archive(self) -> ConversationArchive | None:
+       """Return the raw conversation archive, if configured."""
+       return self._conversation_archive
 
     @property
     def conversation(self) -> ConversationSession:
@@ -36,7 +44,12 @@ class InferenceService:
     ) -> str:
         """Generate a response using DUST identity, self-state, and conversation."""
         self._conversation.add_user(prompt)
-
+        if self._conversation_archive is not None:
+            self._conversation_archive.append(
+               session_id=str(self._conversation.session_id),
+               role="user",
+               content=prompt,
+    )
         contextual_prompt = f"{self._identity.system_prompt()}\n\n"
 
         if self._self_state_provider is not None:
@@ -63,6 +76,13 @@ class InferenceService:
         )
 
         self._conversation.add_assistant(response)
+
+        if self._conversation_archive is not None:
+           self._conversation_archive.append(
+             session_id=str(self._conversation.session_id),
+             role="assistant",
+             content=response,
+    )
 
         return response
 

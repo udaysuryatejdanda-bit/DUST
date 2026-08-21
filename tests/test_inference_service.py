@@ -3,7 +3,11 @@ from unittest.mock import Mock
 from dust_core.ai_component import AIComponent
 from dust_core.inference import InferenceMode
 from dust_core.inference_service import InferenceService
+from datetime import date, datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
 
+from dust_core.conversation_archive import ConversationArchive
 
 def test_inference_service_forwards_request():
     ai = Mock(spec=AIComponent)
@@ -158,3 +162,99 @@ def test_conversation_can_be_cleared():
 
     assert service.conversation.history() == ()
     assert service.conversation.format_for_model() == ""
+
+def test_inference_service_archives_user_and_assistant_messages(
+    tmp_path: Path,
+):
+    ai = Mock(spec=AIComponent)
+    ai.generate.return_value = "Hello from DUST."
+
+    archive = ConversationArchive(
+        tmp_path / "conversation.jsonl"
+    )
+
+    service = InferenceService(
+        ai,
+        conversation_archive=archive,
+    )
+
+    response = service.ask("Hello DUST.")
+
+    assert response == "Hello from DUST."
+
+    messages = archive.get_for_date(
+        datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    )
+
+    assert len(messages) == 2
+
+    assert messages[0].role == "user"
+    assert messages[0].content == "Hello DUST."
+
+    assert messages[1].role == "assistant"
+    assert messages[1].content == "Hello from DUST."
+
+    assert messages[0].session_id == messages[1].session_id
+    assert messages[0].session_id == str(
+        service.conversation.session_id
+    )
+
+    assert messages[0].timestamp.tzinfo is not None
+    assert messages[1].timestamp.tzinfo is not None
+
+def test_inference_service_does_not_archive_failed_assistant_response(
+    tmp_path: Path,
+):
+    ai = Mock(spec=AIComponent)
+    ai.generate.side_effect = RuntimeError(
+        "Local model failed."
+    )
+
+    archive = ConversationArchive(
+        tmp_path / "conversation.jsonl"
+    )
+
+    service = InferenceService(
+        ai,
+        conversation_archive=archive,
+    )
+
+    try:
+        service.ask("This should fail.")
+        assert False, "Expected RuntimeError"
+    except RuntimeError:
+        pass
+
+    messages = archive.get_for_date(
+        datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    )
+
+    assert len(messages) == 1
+    assert messages[0].role == "user"
+    assert messages[0].content == "This should fail."
+
+def test_clearing_conversation_does_not_delete_archive(
+    tmp_path: Path,
+):
+    ai = Mock(spec=AIComponent)
+    ai.generate.return_value = "Archived response."
+
+    archive = ConversationArchive(
+        tmp_path / "conversation.jsonl"
+    )
+
+    service = InferenceService(
+        ai,
+        conversation_archive=archive,
+    )
+
+    service.ask("Remember this conversation.")
+    service.conversation.clear()
+
+    messages = archive.get_for_date(
+        datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    )
+
+    assert len(messages) == 2
+    assert messages[0].content == "Remember this conversation."
+    assert messages[1].content == "Archived response."

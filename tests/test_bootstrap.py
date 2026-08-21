@@ -4,8 +4,10 @@ from dust_core.inference_service import InferenceService
 from dust_core.identity import DUSTIdentity
 from dust_core.runtime import RuntimeState
 from pathlib import Path
+from datetime import datetime
 
 from dust_core.ownership_store import OwnershipStore
+from dust_core.data_paths import DUSTDataPaths
 
 def test_create_dust():
     dust = create_dust()
@@ -137,4 +139,53 @@ def test_create_dust_has_conversation_startup():
     assert isinstance(
         dust.conversation_startup,
         ConversationStartup,
+    )
+
+def test_create_dust_inference_service_has_conversation_archive():
+    dust = create_dust()
+
+    assert dust.inference_service.conversation_archive is (
+        dust.conversation_archive
+    )
+
+def test_create_dust_archives_real_conversation(
+    monkeypatch,
+    tmp_path: Path,
+):
+    data_paths = DUSTDataPaths(tmp_path)
+
+    monkeypatch.setattr(
+        "dust_core.bootstrap.DUSTDataPaths",
+        lambda: data_paths,
+    )
+
+    dust = create_dust()
+
+    ai = dust.inference_service._ai_component
+    ai.generate = lambda _prompt, _mode: "Test response."
+
+    dust.start()
+
+    response = dust.ask("Hello from the archive test.")
+
+    assert response == "Test response."
+
+    messages = dust.conversation_archive.get_for_date(
+        datetime.now(
+            __import__("zoneinfo").ZoneInfo("Asia/Kolkata")
+        ).date()
+    )
+
+    assert len(messages) == 2
+
+    assert messages[0].role == "user"
+    assert messages[0].content == "Hello from the archive test."
+
+    assert messages[1].role == "assistant"
+    assert messages[1].content == "Test response."
+
+    assert (
+        messages[0].session_id
+        == messages[1].session_id
+        == str(dust.inference_service.conversation.session_id)
     )
