@@ -161,3 +161,54 @@ def test_embedding_provider_loads_lazily_on_first_use():
             )
         else:
             sys.modules["sentence_transformers"] = previous
+
+def test_embedding_provider_warm_up_loads_model_once():
+    created = []
+
+    class FakeModel:
+        def __init__(self, model_name, device):
+            created.append((model_name, device))
+
+        def encode(
+            self,
+            text,
+            normalize_embeddings=False,
+        ):
+            return [1.0]
+
+    import sys
+    import types
+
+    fake_module = types.ModuleType(
+        "sentence_transformers"
+    )
+    fake_module.SentenceTransformer = FakeModel
+
+    previous = sys.modules.get(
+        "sentence_transformers"
+    )
+
+    sys.modules["sentence_transformers"] = fake_module
+
+    try:
+        provider = MultilingualE5EmbeddingProvider()
+
+        assert created == []
+
+        provider.warm_up()
+        provider.warm_up()
+
+        assert created == [
+            (
+                "intfloat/multilingual-e5-small",
+                "cpu",
+            )
+        ]
+    finally:
+        if previous is None:
+            sys.modules.pop(
+                "sentence_transformers",
+                None,
+            )
+        else:
+            sys.modules["sentence_transformers"] = previous

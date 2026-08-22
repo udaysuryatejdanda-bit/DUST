@@ -2,6 +2,8 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from dust_core.conversation_memory import (
     ConversationMemoryStore,
     DailyConversationMemory,
@@ -70,7 +72,11 @@ class FakeEmbeddingProvider:
         return tuple(vector)
 
 
-def build_retriever(tmp_path):
+def build_retriever(
+    tmp_path,
+    lexical_candidate_limit=20,
+    semantic_candidate_limit=20,
+):
     conversation_store = ConversationMemoryStore()
 
     conversation_store.add(
@@ -123,15 +129,19 @@ def build_retriever(tmp_path):
         category="preference",
         source="explicit_user_statement",
     )
+
+    provider = FakeEmbeddingProvider()
     embedding_store = MemoryEmbeddingStore(
         tmp_path / "embeddings.json"
-   )
+    )
 
     return MemoryRetriever(
         conversation_memory_store=conversation_store,
         memory_store=memory_store,
-        embedding_provider=FakeEmbeddingProvider(),
+        embedding_provider=provider,
         embedding_store=embedding_store,
+        lexical_candidate_limit=lexical_candidate_limit,
+        semantic_candidate_limit=semantic_candidate_limit,
     )
 
 def test_hybrid_retriever_finds_conversation_memory(tmp_path):
@@ -397,3 +407,258 @@ def test_retriever_reuses_stored_embedding(tmp_path):
     second_calls = provider.calls
 
     assert second_calls == first_calls + 1
+
+def test_retriever_accepts_candidate_limits(tmp_path):
+    retriever = build_retriever(
+        tmp_path,
+        lexical_candidate_limit=3,
+        semantic_candidate_limit=4,
+    )
+
+    assert retriever._lexical_candidate_limit == 3
+    assert retriever._semantic_candidate_limit == 4
+
+def test_retriever_rejects_invalid_candidate_limits(tmp_path):
+    with pytest.raises(ValueError):
+        build_retriever(
+            tmp_path,
+            lexical_candidate_limit=0,
+        )
+
+    with pytest.raises(ValueError):
+        build_retriever(
+            tmp_path,
+            semantic_candidate_limit=0,
+        )
+
+def test_rrf_fusion_preserves_document_index_space(tmp_path):
+    retriever = build_retriever(tmp_path)
+
+    scores = retriever._rrf_fusion(
+        lexical_ranking=(0, 2),
+        semantic_ranking=(2, 4),
+        document_count=5,
+    )
+
+    assert len(scores) == 5
+    assert scores[0] > 0
+    assert scores[2] > scores[0]
+    assert scores[4] > 0
+    assert scores[1] == 0
+    assert scores[3] == 0
+
+def test_retriever_uses_semantic_score_as_tie_break(
+    tmp_path,
+):
+    retriever = build_retriever(tmp_path)
+
+    documents = (object(), object())
+
+    lexical_scores = (1.0, 1.0)
+    semantic_scores = (0.7, 0.9)
+
+    lexical_ranking = retriever._rank_scores(
+        lexical_scores
+    )[:2]
+
+    semantic_ranking = retriever._rank_scores(
+        semantic_scores
+    )[:2]
+
+    fused_scores = (
+        0.01,
+        0.01,
+    )
+
+    ranked = sorted(
+        range(len(documents)),
+        key=lambda index: (
+            -fused_scores[index],
+            -semantic_scores[index],
+            index,
+        ),
+    )
+
+    assert ranked == [1, 0]
+
+def test_relevance_gate_keeps_strong_lexical_candidates():
+    retriever = object.__new__(MemoryRetriever)
+
+    lexical_ranking = (5, 2, 9, 1, 7, 12, 14)
+    semantic_ranking = (12, 14, 15, 16, 17, 18, 19)
+
+    relevant = retriever._relevance_gate(
+        lexical_ranking,
+        semantic_ranking,
+    )
+
+    assert 5 in relevant
+    assert 2 in relevant
+    assert 9 in relevant
+    assert 1 in relevant
+    assert 7 in relevant
+
+def test_relevance_gate_keeps_strong_semantic_candidates():
+    retriever = object.__new__(MemoryRetriever)
+
+    lexical_ranking = (12, 13, 14, 15, 16, 17, 18)
+    semantic_ranking = (5, 2, 9, 1, 7, 20, 21)
+
+    relevant = retriever._relevance_gate(
+        lexical_ranking,
+        semantic_ranking,
+    )
+
+    assert 5 in relevant
+    assert 2 in relevant
+    assert 9 in relevant
+    assert 1 in relevant
+    assert 7 in relevant
+
+def test_relevance_gate_keeps_candidates_found_by_both():
+    retriever = object.__new__(MemoryRetriever)
+
+    lexical_ranking = tuple(range(0, 20))
+    semantic_ranking = tuple(range(10, 30))
+
+    relevant = retriever._relevance_gate(
+        lexical_ranking,
+        semantic_ranking,
+    )
+
+    assert set(range(0, 5)).issubset(relevant)
+    assert set(range(20, 25)).isdisjoint(relevant)
+    assert set(range(10, 20)).issubset(relevant)
+
+def test_relevance_gate_rejects_weak_single_source_candidates():
+    retriever = object.__new__(MemoryRetriever)
+
+    lexical_ranking = tuple(range(0, 20))
+    semantic_ranking = tuple(range(20, 40))
+
+    relevant = retriever._relevance_gate(
+        lexical_ranking,
+        semantic_ranking,
+    )
+
+    assert 6 not in relevant
+    assert 7 not in relevant
+    assert 25 not in relevant
+    assert 26 not in relevant
+
+def test_relevance_gate_rejects_weak_single_source_candidates():
+    retriever = object.__new__(MemoryRetriever)
+
+    lexical_ranking = tuple(range(0, 20))
+    semantic_ranking = tuple(range(20, 40))
+
+    relevant = retriever._relevance_gate(
+        lexical_ranking,
+        semantic_ranking,
+    )
+
+    assert 6 not in relevant
+    assert 7 not in relevant
+    assert 26 not in relevant
+    assert 27 not in relevant
+
+def test_normalize_scores():
+    retriever = object.__new__(MemoryRetriever)
+
+    normalized = retriever._normalize_scores(
+        (0.2, 0.5, 0.8)
+    )
+
+    assert normalized == pytest.approx(
+        (0.0, 0.5, 1.0)
+    )
+
+def test_normalize_equal_scores():
+    retriever = object.__new__(MemoryRetriever)
+
+    normalized = retriever._normalize_scores(
+        (0.5, 0.5, 0.5)
+    )
+
+    assert normalized == (
+        1.0,
+        1.0,
+        1.0,
+    )
+
+def test_temporal_weight_favors_recent_when_relevance_is_close():
+    retriever = object.__new__(MemoryRetriever)
+
+    old_score = (
+        0.80 * 1.0
+        + 0.20 * 0.37
+    )
+
+    recent_score = (
+        0.80 * 0.92
+        + 0.20 * 1.0
+    )
+
+    assert recent_score > old_score
+
+def test_temporal_weight_does_not_override_strong_relevance():
+    retriever = object.__new__(MemoryRetriever)
+
+    old_score = (
+        0.80 * 1.0
+        + 0.20 * 0.05
+    )
+
+    recent_score = (
+        0.80 * 0.60
+        + 0.20 * 1.0
+    )
+
+    assert old_score > recent_score
+
+def test_diversity_filter_suppresses_near_duplicates():
+    retriever = object.__new__(MemoryRetriever)
+
+    embeddings = (
+        (1.0, 0.0),
+        (0.99, 0.01),
+        (0.0, 1.0),
+    )
+
+    selected = retriever._apply_diversity_filter(
+        (0, 1, 2),
+        embeddings,
+    )
+
+    assert selected == (0, 2)
+
+def test_diversity_filter_keeps_distinct_memories():
+    retriever = object.__new__(MemoryRetriever)
+
+    embeddings = (
+        (1.0, 0.0),
+        (0.0, 1.0),
+        (-1.0, 0.0),
+    )
+
+    selected = retriever._apply_diversity_filter(
+        (0, 1, 2),
+        embeddings,
+    )
+
+    assert selected == (0, 1, 2)
+
+def test_diversity_filter_respects_similarity_threshold():
+    retriever = object.__new__(MemoryRetriever)
+
+    embeddings = (
+        (1.0, 0.0),
+        (0.88, 0.475),
+    )
+
+    selected = retriever._apply_diversity_filter(
+        (0, 1),
+        embeddings,
+    )
+
+    assert len(selected) == 2

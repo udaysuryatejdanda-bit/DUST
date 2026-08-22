@@ -5,6 +5,7 @@ from .self_state_provider import SelfStateProvider
 from .conversation import ConversationSession
 from .conversation_archive import ConversationArchive
 from .memory_retriever import MemoryRetriever
+from .memory_context import MemoryContextAssembler
 
 class InferenceService:
     """Public inference interface for DUST."""
@@ -17,6 +18,7 @@ class InferenceService:
     conversation: ConversationSession | None = None,
     conversation_archive: ConversationArchive | None = None,
     memory_retriever: MemoryRetriever | None = None,
+    memory_context_assembler: MemoryContextAssembler | None = None,
 ):
         self._ai_component = ai_component
         self._identity = identity or DUSTIdentity()
@@ -24,7 +26,10 @@ class InferenceService:
         self._conversation = conversation or ConversationSession()
         self._conversation_archive = conversation_archive
         self._memory_retriever = memory_retriever
-
+        self._memory_context_assembler = (
+    memory_context_assembler
+    or MemoryContextAssembler()
+)
     @property
     def memory_retriever(self) -> MemoryRetriever | None:
         """Return the configured memory retriever."""
@@ -71,24 +76,22 @@ class InferenceService:
         history = self._conversation.format_for_model()
 
         memories = ()
-        
+
         if self._memory_retriever is not None:
-                memories = self._memory_retriever.retrieve(
+            memories = self._memory_retriever.retrieve(
                 prompt,
                 limit=5,
             )
 
-        if memories:
-                contextual_prompt += (
-                    "Relevant DUST memories:\n"
-                )
+        memory_context = self._memory_context_assembler.assemble(
+            memories
+        )
 
-                for memory in memories:
-                    contextual_prompt += (
-                        f"- {memory.content}\n"
-                    )
-
-                contextual_prompt += "\n"
+        if memory_context.text:
+            contextual_prompt += (
+                "Relevant DUST memories:\n"
+                f"{memory_context.text}\n\n"
+            )
 
         if history:
             contextual_prompt += (

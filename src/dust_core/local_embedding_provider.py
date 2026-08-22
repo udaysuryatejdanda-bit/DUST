@@ -1,6 +1,8 @@
 from typing import Any
 
 from .memory_retriever import EmbeddingProvider
+import threading
+from typing import Any
 
 
 class MultilingualE5EmbeddingProvider(EmbeddingProvider):
@@ -15,6 +17,7 @@ class MultilingualE5EmbeddingProvider(EmbeddingProvider):
     ) -> None:
         self._model = model
         self._device = device
+        self._model_lock = threading.Lock()
 
     @property
     def model_name(self) -> str:
@@ -22,16 +25,22 @@ class MultilingualE5EmbeddingProvider(EmbeddingProvider):
         return self.MODEL_NAME
 
     def _get_model(self) -> Any:
-        """Load the embedding model on first use."""
+        """Load the embedding model once in a thread-safe manner."""
         if self._model is None:
-            from sentence_transformers import SentenceTransformer
+            with self._model_lock:
+                if self._model is None:
+                    from sentence_transformers import SentenceTransformer
 
-            self._model = SentenceTransformer(
-                self.MODEL_NAME,
-                device=self._device,
-            )
+                    self._model = SentenceTransformer(
+                        self.MODEL_NAME,
+                        device=self._device,
+                    )
 
         return self._model
+
+    def warm_up(self) -> None:
+      """Load the embedding model in advance."""
+      self._get_model()
 
     def embed_query(
         self,

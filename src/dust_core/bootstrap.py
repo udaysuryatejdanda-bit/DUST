@@ -22,12 +22,12 @@ from .conversation_consolidation_service import (
 from .conversation_startup import ConversationStartup
 from .memory import MemoryStore
 
-from .memory import MemoryStore
 from .memory_embedding_store import MemoryEmbeddingStore
 from .memory_retriever import MemoryRetriever
 from .local_embedding_provider import (
     MultilingualE5EmbeddingProvider,
 )
+import threading
 
 def create_dust() -> DUSTCore:
     """Create a fully configured DUST instance."""
@@ -61,6 +61,13 @@ def create_dust() -> DUSTCore:
     embedding_provider = MultilingualE5EmbeddingProvider(
         device="cpu"
     )
+    embedding_warmup_thread = threading.Thread(
+    target=embedding_provider.warm_up,
+    name="dust-e5-warmup",
+    daemon=True,
+)
+
+    embedding_warmup_thread.start()
 
     memory_retriever = MemoryRetriever(
         conversation_memory_store=conversation_memory_store,

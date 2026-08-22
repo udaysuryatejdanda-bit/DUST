@@ -1,7 +1,9 @@
 import math
 import re
 from dataclasses import dataclass
+from datetime import date, datetime, timezone
 from typing import Protocol
+from zoneinfo import ZoneInfo
 
 from .conversation_memory import (
     ConversationMemoryStore,
@@ -9,6 +11,11 @@ from .conversation_memory import (
 )
 from .memory import MemoryRecord, MemoryStore
 from .memory_embedding_store import MemoryEmbeddingStore
+
+IST = ZoneInfo("Asia/Kolkata")
+CONVERSATION_HALF_LIFE_DAYS = 30.0
+TEMPORAL_WEIGHT = 0.20
+DIVERSITY_SIMILARITY_THRESHOLD = 0.88
 
 class EmbeddingProvider(Protocol):
     """Interface for a local semantic embedding provider."""
@@ -45,26 +52,52 @@ class _MemoryDocument:
     kind: str
     source_key: str
     content: str
+    reference_date: date | None = None
 
 
 class MemoryRetriever:
     """Hybrid local memory retrieval using BM25 and embeddings."""
 
     RRF_K = 60
+    DEFAULT_LEXICAL_CANDIDATE_LIMIT = 20
+    DEFAULT_SEMANTIC_CANDIDATE_LIMIT = 20
 
     def __init__(
-       self,
-       conversation_memory_store: ConversationMemoryStore,
-       memory_store: MemoryStore,
-       embedding_provider: EmbeddingProvider,
-       embedding_store: MemoryEmbeddingStore,
-    ):
+    self,
+    conversation_memory_store: ConversationMemoryStore,
+    memory_store: MemoryStore,
+    embedding_provider: EmbeddingProvider,
+    embedding_store: MemoryEmbeddingStore,
+    lexical_candidate_limit: int = (
+        DEFAULT_LEXICAL_CANDIDATE_LIMIT
+    ),
+    semantic_candidate_limit: int = (
+        DEFAULT_SEMANTIC_CANDIDATE_LIMIT
+    ),
+):
         self._conversation_memory_store = (
             conversation_memory_store
         )
         self._memory_store = memory_store
         self._embedding_provider = embedding_provider
         self._embedding_store = embedding_store
+
+        if lexical_candidate_limit <= 0:
+            raise ValueError(
+                "Lexical candidate limit must be positive."
+            )
+
+        if semantic_candidate_limit <= 0:
+            raise ValueError(
+                "Semantic candidate limit must be positive."
+            )
+
+        self._lexical_candidate_limit = (
+            lexical_candidate_limit
+        )
+        self._semantic_candidate_limit = (
+            semantic_candidate_limit
+        )
 
     def retrieve(
         self,
@@ -93,30 +126,83 @@ class MemoryRetriever:
             documents,
         )
 
-        semantic_scores = self._semantic_scores(
-            query,
-            documents,
-        )
-
+        semantic_scores, document_embeddings = (
+    self._semantic_scores(
+        query,
+        documents,
+    )
+)
         lexical_ranking = self._rank_scores(
             lexical_scores
-        )
+        )[
+            : self._lexical_candidate_limit
+        ]
 
         semantic_ranking = self._rank_scores(
             semantic_scores
+        )[
+            : self._semantic_candidate_limit
+        ]
+
+        candidate_indices = tuple(
+            sorted(
+                set(lexical_ranking).union(
+                    semantic_ranking
+                )
+            )
         )
 
         fused_scores = self._rrf_fusion(
             lexical_ranking,
             semantic_ranking,
+            len(documents),
         )
 
+        relevant_candidates = self._relevance_gate(
+            lexical_ranking,
+            semantic_ranking,
+        )
+
+        relevant_indices = tuple(
+            index
+            for index in candidate_indices
+            if index in relevant_candidates
+        )
+
+        relevant_rrf_scores = tuple(
+            fused_scores[index]
+            for index in relevant_indices
+        )
+
+        normalized_rrf_scores = self._normalize_scores(
+            relevant_rrf_scores
+        )
+
+        normalized_rrf_by_index = {
+            index: normalized_score
+            for index, normalized_score in zip(
+                relevant_indices,
+                normalized_rrf_scores,
+            )
+        }
+
         ranked = sorted(
-            range(len(documents)),
-            key=lambda index: (
-                -fused_scores[index],
-                index,
+            relevant_indices,
+            key=lambda index: -(
+                (
+                    1.0 - TEMPORAL_WEIGHT
+                )
+                * normalized_rrf_by_index[index]
+                + TEMPORAL_WEIGHT
+                * self._recency_factor(
+                    documents[index]
+                )
             ),
+        
+        )
+        ranked = self._apply_diversity_filter(
+            tuple(ranked),
+            document_embeddings,
         )
 
         return tuple(
@@ -127,6 +213,40 @@ class MemoryRetriever:
                 source_key=documents[index].source_key,
             )
             for index in ranked[:limit]
+        )
+
+    def _relevance_gate(
+        self,
+        lexical_ranking: tuple[int, ...],
+        semantic_ranking: tuple[int, ...],
+    ) -> set[int]:
+        """Return candidates with strong lexical or semantic evidence."""
+        lexical_top = set(
+            lexical_ranking[
+                : min(5, len(lexical_ranking))
+            ]
+        )
+
+        semantic_top = set(
+            semantic_ranking[
+                : min(5, len(semantic_ranking))
+            ]
+        )
+
+        lexical_candidates = set(
+            lexical_ranking
+        )
+        semantic_candidates = set(
+            semantic_ranking
+        )
+
+        return (
+            lexical_top
+            | semantic_top
+            | (
+                lexical_candidates
+                & semantic_candidates
+            )
         )
 
     def _documents(self) -> tuple[_MemoryDocument, ...]:
@@ -141,17 +261,27 @@ class MemoryRetriever:
                     kind="conversation",
                     source_key=memory.period_date.isoformat(),
                     content=memory.as_text(),
+                    reference_date=memory.period_date,
                 )
             )
 
         for memory in self._memory_store.list_memories():
+            reference_datetime = (
+                memory.updated_at
+                or memory.created_at
+            )
+
             documents.append(
                 _MemoryDocument(
                     kind="long_term",
                     source_key=memory.key,
                     content=self._format_long_term(memory),
+                    reference_date=reference_datetime.astimezone(
+                        IST
+                    ).date(),
                 )
             )
+
 
         return tuple(documents)
 
@@ -168,6 +298,85 @@ class MemoryRetriever:
                 memory.source,
             )
         )
+
+    @staticmethod
+    def _normalize_scores(
+        scores: tuple[float, ...],
+    ) -> tuple[float, ...]:
+        """Normalize scores to the 0.0-1.0 range."""
+        if not scores:
+            return ()
+
+        minimum = min(scores)
+        maximum = max(scores)
+
+        if maximum == minimum:
+            return tuple(
+                1.0
+                for _ in scores
+            )
+
+        return tuple(
+            (
+                score - minimum
+            )
+            / (maximum - minimum)
+            for score in scores
+        )
+    
+    @staticmethod
+    def _recency_factor(
+        document: _MemoryDocument,
+        today: date | None = None,
+    ) -> float:
+        """Return a temporal relevance factor."""
+        if document.kind == "long_term":
+            return 1.0
+
+        if document.reference_date is None:
+            return 1.0
+
+        if today is None:
+            today = datetime.now(IST).date()
+
+        age_days = max(
+            0,
+            (today - document.reference_date).days,
+        )
+
+        return math.exp(
+            -age_days
+            / CONVERSATION_HALF_LIFE_DAYS
+        )
+
+    @classmethod
+    def _apply_diversity_filter(
+        cls,
+        ranked_indices: tuple[int, ...],
+        document_embeddings: tuple[
+            tuple[float, ...],
+            ...,
+        ],
+    ) -> tuple[int, ...]:
+        """Suppress near-duplicate memories from ranked candidates."""
+        selected: list[int] = []
+
+        for index in ranked_indices:
+            candidate_embedding = document_embeddings[index]
+
+            is_duplicate = any(
+                cls._cosine_similarity(
+                    candidate_embedding,
+                    document_embeddings[selected_index],
+                )
+                >= DIVERSITY_SIMILARITY_THRESHOLD
+                for selected_index in selected
+            )
+
+            if not is_duplicate:
+                selected.append(index)
+
+        return tuple(selected)
 
     def _bm25_scores(
         self,
@@ -267,13 +476,16 @@ class MemoryRetriever:
         self,
         query: str,
         documents: tuple[_MemoryDocument, ...],
-    ) -> tuple[float, ...]:
-        """Calculate semantic relevance using persisted embeddings."""
+    ) -> tuple[
+        tuple[float, ...],
+        tuple[tuple[float, ...], ...],
+    ]:
+        """Calculate semantic scores and retain document embeddings."""
         query_embedding = self._embedding_provider.embed_query(
             query
         )
 
-        document_embeddings = []
+        document_embeddings: list[tuple[float, ...]] = []
 
         for document in documents:
             record = self._embedding_store.get(
@@ -291,7 +503,7 @@ class MemoryRetriever:
                     source_key=document.source_key,
                     model_name=self._embedding_model_name(),
                     vector=self._embedding_provider.embed_document(
-                      document.content
+                        document.content
                     ),
                 )
 
@@ -299,12 +511,17 @@ class MemoryRetriever:
 
             document_embeddings.append(record.vector)
 
-        return tuple(
+        semantic_scores = tuple(
             self._cosine_similarity(
                 query_embedding,
                 embedding,
             )
             for embedding in document_embeddings
+        )
+
+        return (
+            semantic_scores,
+            tuple(document_embeddings),
         )
     
     def _embedding_model_name(self) -> str:
@@ -374,12 +591,9 @@ class MemoryRetriever:
         self,
         lexical_ranking: tuple[int, ...],
         semantic_ranking: tuple[int, ...],
+        document_count: int,
     ) -> tuple[float, ...]:
         """Fuse lexical and semantic rankings using RRF."""
-        document_count = max(
-            len(lexical_ranking),
-            len(semantic_ranking),
-        )
 
         scores = [0.0] * document_count
 
