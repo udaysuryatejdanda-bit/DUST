@@ -12,3 +12,6 @@ env/
 creator_private_key*
 *.creator.key
 *.creator.pem
+creator/
+creator_private_key.pem
+*.pem

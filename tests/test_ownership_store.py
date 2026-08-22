@@ -2,7 +2,11 @@ from pathlib import Path
 from dust_core.data_paths import DUSTDataPaths
 from dust_core.ownership import OwnershipState
 from dust_core.ownership_store import OwnershipStore
-
+from dust_core.ownership import (
+    CreatorIdentity,
+    DUSTOwnership,
+    InstallationIdentity,
+)
 
 def test_ownership_store_creates_new_installation(tmp_path: Path):
     path = tmp_path / "ownership.json"
@@ -86,3 +90,37 @@ def test_ownership_store_default_path_is_available():
     store = OwnershipStore()
 
     assert store.path.name == "ownership.json"
+
+def test_ownership_store_persists_creator_authorization(
+    tmp_path,
+):
+    from dust_core.creator_key import CreatorKey
+    from dust_core.ownership import (
+        CreatorIdentity,
+    )
+
+    path = tmp_path / "ownership.json"
+
+    creator_key = CreatorKey.generate()
+
+    ownership = DUSTOwnership(
+        creator=CreatorIdentity.from_creator_key(
+            creator_key
+        ),
+        installation=InstallationIdentity.create(),
+    )
+
+    store = OwnershipStore(path)
+    store.save(ownership)
+
+    loaded = store.load()
+
+    assert (
+        loaded.creator.public_key
+        == ownership.creator.public_key
+    )
+
+    assert (
+        loaded.creator.signature
+        == ownership.creator.signature
+    )

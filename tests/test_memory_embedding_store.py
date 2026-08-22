@@ -1,4 +1,5 @@
 from datetime import date, timezone
+import json
 from pathlib import Path
 
 import pytest
@@ -199,3 +200,77 @@ def test_embedding_store_rejects_invalid_vectors():
             model_name="model",
             vector=(float("inf"),),
         )
+
+def test_embedding_record_reports_dimension():
+    store = MemoryEmbeddingStore(
+        Path("embeddings.json")
+    )
+
+    record = store.upsert(
+        kind="conversation",
+        source_key="2026-08-22",
+        model_name="test-model",
+        vector=(1.0, 2.0, 3.0),
+    )
+
+    assert record.dimension == 3
+
+def test_embedding_store_rejects_corrupt_dimension(tmp_path):
+    path = tmp_path / "embeddings.json"
+
+    store = MemoryEmbeddingStore(path)
+
+    store.upsert(
+        kind="conversation",
+        source_key="2026-08-22",
+        model_name="test-model",
+        vector=(1.0, 2.0, 3.0),
+    )
+    store.save()
+
+    payload = json.loads(
+        path.read_text(encoding="utf-8")
+    )
+
+    payload["embeddings"][0]["dimension"] = 99
+
+    path.write_text(
+        json.dumps(payload),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError):
+        MemoryEmbeddingStore.load(path)
+
+def test_embedding_store_compatibility(tmp_path):
+    path = tmp_path / "embeddings.json"
+
+    store = MemoryEmbeddingStore(path)
+
+    store.upsert(
+        kind="conversation",
+        source_key="2026-08-22",
+        model_name="test-model",
+        vector=(1.0, 2.0, 3.0),
+    )
+
+    assert store.is_compatible(
+        "conversation",
+        "2026-08-22",
+        "test-model",
+        3,
+    )
+
+    assert not store.is_compatible(
+        "conversation",
+        "2026-08-22",
+        "test-model",
+        384,
+    )
+
+    assert not store.is_compatible(
+        "conversation",
+        "2026-08-22",
+        "other-model",
+        3,
+    )

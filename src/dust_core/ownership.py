@@ -1,6 +1,11 @@
 from dataclasses import dataclass
 from enum import Enum
 from uuid import UUID, uuid4
+import base64
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PublicKey,
+)
 
 from .creator_metadata import CREATOR_LINKEDIN, CREATOR_NAME
 
@@ -18,6 +23,8 @@ class CreatorIdentity:
 
     name: str
     profile_url: str
+    public_key: str | None = None
+    signature: str | None = None
 
     @classmethod
     def dust_creator(cls) -> "CreatorIdentity":
@@ -26,7 +33,78 @@ class CreatorIdentity:
             name=CREATOR_NAME,
             profile_url=CREATOR_LINKEDIN,
         )
-    
+    @classmethod
+    def from_creator_key(
+        cls,
+        creator_key,
+    ) -> "CreatorIdentity":
+        """Create a cryptographically authorized creator identity."""
+        from .creator_verification import CreatorRecord
+
+        identity = creator_key.public_identity()
+
+        unsigned = CreatorRecord(
+            name=identity.name,
+            profile_url=identity.profile_url,
+            signature=b"",
+        )
+
+        signature = creator_key.sign(
+           unsigned.payload()
+)
+
+        return cls(
+            name=identity.name,
+            profile_url=identity.profile_url,
+            public_key=identity.public_key,
+            signature=signature,
+        )
+
+    def verify(
+        self,
+        trusted_public_key: Ed25519PublicKey,
+    ) -> bool:
+        """Verify this creator identity against the trusted key."""
+        if not self.public_key or not self.signature:
+            return False
+
+        try:
+            stored_public_key = base64.b64decode(
+                self.public_key,
+                validate=True,
+            )
+            stored_signature = base64.b64decode(
+                self.signature,
+                validate=True,
+            )
+        except ValueError:
+            return False
+
+        from cryptography.hazmat.primitives import serialization
+
+        trusted_public_bytes = (
+            trusted_public_key.public_bytes(
+                encoding=serialization.Encoding.Raw,
+                format=serialization.PublicFormat.Raw,
+            )
+        )
+
+        if stored_public_key != trusted_public_bytes:
+            return False
+
+        from .creator_verification import CreatorRecord
+        from .creator_verification import verify_creator_record
+
+        record = CreatorRecord(
+            name=self.name,
+            profile_url=self.profile_url,
+            signature=stored_signature,
+        )
+
+        return verify_creator_record(
+            record,
+            trusted_public_key,
+        )
 
 @dataclass
 class InstallationIdentity:

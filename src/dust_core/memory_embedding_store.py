@@ -33,6 +33,27 @@ class MemoryEmbeddingStore:
         self._path = path
         self._embeddings: dict[tuple[str, str], MemoryEmbeddingRecord] = {}
 
+    def is_compatible(
+        self,
+        kind: str,
+        source_key: str,
+        model_name: str,
+        dimension: int,
+    ) -> bool:
+        """Return whether a stored embedding matches the requested configuration."""
+        record = self.get(
+            kind=kind,
+            source_key=source_key,
+        )
+
+        if record is None:
+            return False
+
+        return (
+            record.model_name == model_name
+            and record.dimension == dimension
+        )
+
     @property
     def path(self) -> Path:
         """Return the embedding-store path."""
@@ -72,6 +93,12 @@ class MemoryEmbeddingStore:
             float(value)
             for value in vector
         )
+        dimension = len(normalized_vector)
+
+        if dimension <= 0:
+            raise ValueError(
+                "Embedding vector dimension must be positive."
+            )
 
         if not all(
             math.isfinite(value)
@@ -163,6 +190,7 @@ class MemoryEmbeddingStore:
                     "kind": record.kind,
                     "source_key": record.source_key,
                     "model_name": record.model_name,
+                    "dimension": record.dimension,
                     "vector": list(record.vector),
                     "created_at": record.created_at.isoformat(),
                     "updated_at": (
@@ -213,6 +241,16 @@ class MemoryEmbeddingStore:
                 float(value)
                 for value in item["vector"]
             )
+            dimension = item.get(
+                "dimension",
+                len(vector),
+            )
+
+            if dimension != len(vector):
+                raise ValueError(
+                    "Stored embedding dimension does not "
+                    "match its vector length."
+                )
 
             record = MemoryEmbeddingRecord(
                 kind=item["kind"],

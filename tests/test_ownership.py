@@ -10,6 +10,7 @@ from dust_core.ownership import (
     InstallationIdentity,
     OwnershipState,
 )
+import base64
 
 
 def test_installation_identity_is_unique():
@@ -195,3 +196,180 @@ def test_primary_user_cannot_be_reinitialized():
 
     assert ownership.installation.primary_user == "Alex"
     assert ownership.installation.state == OwnershipState.INITIALIZED
+
+def test_creator_identity_can_be_cryptographically_authorized():
+    from dust_core.creator_key import CreatorKey
+
+    creator_key = CreatorKey.generate()
+
+    creator = CreatorIdentity.from_creator_key(
+        creator_key
+    )
+
+    assert creator.name == CREATOR_NAME
+    assert creator.profile_url == CREATOR_LINKEDIN
+    assert creator.public_key
+    assert creator.signature
+
+def test_creator_identity_verifies_with_trusted_key():
+    from dust_core.creator_key import CreatorKey
+
+    creator_key = CreatorKey.generate()
+
+    creator = CreatorIdentity.from_creator_key(
+        creator_key
+    )
+
+    assert creator.verify(
+        creator_key.public_key
+    ) is True
+
+def test_creator_identity_rejects_tampered_public_key():
+    from cryptography.hazmat.primitives import serialization
+    from dust_core.creator_key import CreatorKey
+
+    creator_key = CreatorKey.generate()
+    other_key = CreatorKey.generate()
+
+    creator = CreatorIdentity.from_creator_key(
+        creator_key
+    )
+
+    other_public_key = (
+        other_key.public_key.public_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PublicFormat.Raw,
+        )
+    )
+
+    tampered = CreatorIdentity(
+        name=creator.name,
+        profile_url=creator.profile_url,
+        public_key=base64.b64encode(
+            other_public_key
+        ).decode("ascii"),
+        signature=creator.signature,
+    )
+
+    assert tampered.verify(
+        creator_key.public_key
+    ) is False
+
+def test_creator_identity_rejects_tampered_name():
+    from dust_core.creator_key import CreatorKey
+
+    creator_key = CreatorKey.generate()
+
+    creator = CreatorIdentity.from_creator_key(
+        creator_key
+    )
+
+    tampered = CreatorIdentity(
+        name="Someone Else",
+        profile_url=creator.profile_url,
+        public_key=creator.public_key,
+        signature=creator.signature,
+    )
+
+    assert (
+        tampered.verify(creator_key.public_key)
+        is False
+    )
+
+
+def test_creator_identity_rejects_tampered_profile():
+    from dust_core.creator_key import CreatorKey
+
+    creator_key = CreatorKey.generate()
+
+    creator = CreatorIdentity.from_creator_key(
+        creator_key
+    )
+
+    tampered = CreatorIdentity(
+        name=creator.name,
+        profile_url="https://example.com/fake",
+        public_key=creator.public_key,
+        signature=creator.signature,
+    )
+
+    assert (
+        tampered.verify(creator_key.public_key)
+        is False
+    )
+
+
+def test_creator_identity_rejects_tampered_signature():
+    from dust_core.creator_key import CreatorKey
+
+    creator_key = CreatorKey.generate()
+
+    creator = CreatorIdentity.from_creator_key(
+        creator_key
+    )
+
+    tampered_signature = (
+        creator.signature[:-1]
+        + (
+            "A"
+            if creator.signature[-1] != "A"
+            else "B"
+        )
+    )
+
+    tampered = CreatorIdentity(
+        name=creator.name,
+        profile_url=creator.profile_url,
+        public_key=creator.public_key,
+        signature=tampered_signature,
+    )
+
+    assert (
+        tampered.verify(creator_key.public_key)
+        is False
+    )
+
+
+def test_creator_identity_rejects_tampered_public_key():
+    from dust_core.creator_key import CreatorKey
+
+    creator_key = CreatorKey.generate()
+    other_key = CreatorKey.generate()
+
+    creator = CreatorIdentity.from_creator_key(
+        creator_key
+    )
+
+    other_public_identity = (
+        other_key.public_identity()
+    )
+
+    tampered = CreatorIdentity(
+        name=creator.name,
+        profile_url=creator.profile_url,
+        public_key=other_public_identity.public_key,
+        signature=creator.signature,
+    )
+
+    assert (
+        tampered.verify(creator_key.public_key)
+        is False
+    )
+
+
+def test_creator_identity_rejects_malformed_signature():
+    from dust_core.creator_key import CreatorKey
+
+    creator_key = CreatorKey.generate()
+
+    creator = CreatorIdentity(
+        name=CREATOR_NAME,
+        profile_url=CREATOR_LINKEDIN,
+        public_key=creator_key.public_identity().public_key,
+        signature="not-valid-base64!!!",
+    )
+
+    assert (
+        creator.verify(creator_key.public_key)
+        is False
+    )

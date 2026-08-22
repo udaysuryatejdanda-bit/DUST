@@ -3,7 +3,17 @@ from pathlib import Path
 from uuid import UUID
 from .data_paths import DUSTDataPaths
 
-from .ownership import DUSTOwnership, OwnershipState
+from .ownership import CreatorIdentity, DUSTOwnership, OwnershipState
+
+from .creator_metadata import (
+    CREATOR_LINKEDIN,
+    CREATOR_NAME,
+)
+from .ownership import (
+    CreatorIdentity,
+    DUSTOwnership,
+    OwnershipState,
+)
 
 
 class OwnershipStore:
@@ -34,16 +44,22 @@ class OwnershipStore:
         self._path.parent.mkdir(parents=True, exist_ok=True)
 
         payload = {
-            "schema_version": 1,
-            "installation_id": str(
-                ownership.installation.installation_id
-            ),
-            "state": ownership.installation.state.value,
-            "primary_user": ownership.installation.primary_user,
-            "pending_primary_user": (
-                ownership.installation.pending_primary_user
-            ),
-        }
+    "schema_version": 1,
+    "creator": {
+        "name": ownership.creator.name,
+        "profile_url": ownership.creator.profile_url,
+        "public_key": ownership.creator.public_key,
+        "signature": ownership.creator.signature,
+    },
+    "installation_id": str(
+        ownership.installation.installation_id
+    ),
+    "state": ownership.installation.state.value,
+    "primary_user": ownership.installation.primary_user,
+    "pending_primary_user": (
+        ownership.installation.pending_primary_user
+    ),
+}
 
         temporary_path = self._path.with_suffix(
             self._path.suffix + ".tmp"
@@ -79,9 +95,28 @@ class OwnershipStore:
             pending_primary_user=payload["pending_primary_user"],
         )
 
+        creator_payload = payload.get("creator", {})
+        
+        creator = CreatorIdentity(
+           name=creator_payload.get(
+               "name",
+               CREATOR_NAME,
+            ),
+        profile_url=creator_payload.get(
+              "profile_url",
+              CREATOR_LINKEDIN,
+            ),
+        public_key=creator_payload.get(
+              "public_key"
+            ),
+        signature=creator_payload.get(
+              "signature"
+            ),
+        )
+
         return DUSTOwnership(
-            creator=DUSTOwnership.create().creator,
-            installation=installation,
+           creator=creator,
+           installation=installation,
         )
 
     def load_or_create(self) -> DUSTOwnership:

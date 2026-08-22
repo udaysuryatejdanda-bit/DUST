@@ -67,20 +67,20 @@ class DUSTDataPaths:
             self.embedding_directory
             / "memory_embeddings.json"
         )
-    
-    @property
-    def embedding_directory(self) -> Path:
-        """Return the directory for persisted memory embeddings."""
-        return self.root / "embeddings"
 
     @property
-    def embedding_file(self) -> Path:
-        """Return the persistent memory embedding store path."""
+    def creator_key_directory(self) -> Path:
+        """Return the directory for creator key material."""
+        return self.root / "creator"
+
+    @property
+    def creator_private_key_file(self) -> Path:
+        """Return the encrypted creator private-key path."""
         return (
-            self.embedding_directory
-            / "memory_embeddings.json"
+            self.creator_key_directory
+            / "creator_private_key.pem"
         )
-
+    
     @property
     def embedding_directory(self) -> Path:
         """Return the directory for persisted memory embeddings."""
