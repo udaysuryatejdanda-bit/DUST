@@ -28,6 +28,8 @@ from .local_embedding_provider import (
     MultilingualE5EmbeddingProvider,
 )
 import threading
+from .memory_service import MemoryService
+from .automatic_memory import AutomaticMemoryCapture
 
 def create_dust() -> DUSTCore:
     """Create a fully configured DUST instance."""
@@ -54,6 +56,10 @@ def create_dust() -> DUSTCore:
         data_paths.memory_file
     )
 
+    memory_service = MemoryService(memory_store)
+
+    automatic_memory_capture = AutomaticMemoryCapture(memory_service)
+
     embedding_store = MemoryEmbeddingStore.load_or_create(
         data_paths.embedding_file
     )
@@ -62,10 +68,10 @@ def create_dust() -> DUSTCore:
         device="cpu"
     )
     embedding_warmup_thread = threading.Thread(
-    target=embedding_provider.warm_up,
-    name="dust-e5-warmup",
-    daemon=True,
-)
+        target=embedding_provider.warm_up,
+        name="dust-e5-warmup",
+        daemon=True,
+    )
 
     embedding_warmup_thread.start()
 
@@ -112,22 +118,23 @@ def create_dust() -> DUSTCore:
     identity,
     conversation_archive=conversation_archive,
     memory_retriever=memory_retriever,
+    automatic_memory_capture=automatic_memory_capture,
 )
 
     dust = DUSTCore(
-       platform,
-       config,
-       inference_service,
-       component_manager,
-       ownership,
-       ownership_store,
-       conversation_archive,
-       conversation_memory_store,
-       memory_store,
-       conversation_consolidation_store,
-       conversation_consolidation_service,
-       conversation_startup,
-)
+        platform,
+        config,
+        inference_service,
+        component_manager,
+        ownership,
+        ownership_store,
+        conversation_archive,
+        conversation_memory_store,
+        memory_store,
+        conversation_consolidation_store,
+        conversation_consolidation_service,
+        conversation_startup,
+    )
     self_state_provider = SelfStateProvider(dust.self_state)
     inference_service.set_self_state_provider(self_state_provider)
 

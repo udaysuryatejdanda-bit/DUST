@@ -1,11 +1,12 @@
-from datetime import datetime, date, timezone
+from datetime import datetime, date, timezone, timedelta
 from pathlib import Path
-
 import pytest
 
 from dust_core.conversation_archive import (
     ConversationArchive,
 )
+
+IST = timezone(timedelta(hours=5, minutes=30))
 
 
 def test_archive_appends_and_reads_messages(tmp_path: Path):

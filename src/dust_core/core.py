@@ -6,7 +6,10 @@ from .inference_service import InferenceService
 from .runtime import RuntimeState, can_transition
 from .platform import Platform
 from .component_manager import ComponentManager
-from .self_awareness import DUSTSelfState
+from .self_awareness import (
+    DUSTCapabilities,
+    DUSTSelfState,
+)
 from .ownership import DUSTOwnership
 from .ownership_service import OwnershipService
 from .ownership_store import OwnershipStore
@@ -95,6 +98,22 @@ class DUSTCore:
             self.ownership.installation.primary_user_confirmed
             )
 
+            capabilities = DUSTCapabilities(
+            local_inference=True,
+            normal_inference=True,
+            deep_inference=True,
+            conversation_memory=(
+                self.conversation_memory_store is not None
+            ),
+            persistent_memory=(
+                self.memory_store is not None
+            ),
+            web_access=False,
+            tools=False,
+            voice=False,
+            model_switching=False,
+        )
+
         return DUSTSelfState.from_runtime(
             identity_name=identity.name,
             platform=self.platform_name(),
@@ -104,6 +123,7 @@ class DUSTCore:
             creator_name=creator_name,
             primary_user=primary_user,
             primary_user_confirmed=primary_user_confirmed,
+            capabilities=capabilities,
         )
     def get_ownership(self) -> OwnershipService:
         """Return the DUST ownership service."""

@@ -6,6 +6,7 @@ from .conversation import ConversationSession
 from .conversation_archive import ConversationArchive
 from .memory_retriever import MemoryRetriever
 from .memory_context import MemoryContextAssembler
+from .automatic_memory import AutomaticMemoryCapture
 
 class InferenceService:
     """Public inference interface for DUST."""
@@ -19,6 +20,7 @@ class InferenceService:
     conversation_archive: ConversationArchive | None = None,
     memory_retriever: MemoryRetriever | None = None,
     memory_context_assembler: MemoryContextAssembler | None = None,
+    automatic_memory_capture: AutomaticMemoryCapture | None = None,
 ):
         self._ai_component = ai_component
         self._identity = identity or DUSTIdentity()
@@ -27,9 +29,11 @@ class InferenceService:
         self._conversation_archive = conversation_archive
         self._memory_retriever = memory_retriever
         self._memory_context_assembler = (
-    memory_context_assembler
-    or MemoryContextAssembler()
-)
+            memory_context_assembler or MemoryContextAssembler()
+        )
+        self._automatic_memory_capture = (
+            automatic_memory_capture
+        )
     @property
     def memory_retriever(self) -> MemoryRetriever | None:
         """Return the configured memory retriever."""
@@ -37,8 +41,8 @@ class InferenceService:
 
     @property
     def conversation_archive(self) -> ConversationArchive | None:
-       """Return the raw conversation archive, if configured."""
-       return self._conversation_archive
+        """Return the raw conversation archive, if configured."""
+        return self._conversation_archive
 
     @property
     def conversation(self) -> ConversationSession:
@@ -59,11 +63,21 @@ class InferenceService:
         self._conversation.add_user(prompt)
         if self._conversation_archive is not None:
             self._conversation_archive.append(
-               session_id=str(self._conversation.session_id),
-               role="user",
-               content=prompt,
-    )
+                session_id=str(self._conversation.session_id),
+                role="user",
+                content=prompt,
+            )
         contextual_prompt = f"{self._identity.system_prompt()}\n\n"
+
+        if self._automatic_memory_capture is not None:
+            try:
+                self._automatic_memory_capture.capture(
+                    prompt
+                )
+            except Exception:
+                # Automatic memory capture must never
+                # prevent the current response.
+                pass
 
         if self._self_state_provider is not None:
             self_state = self._self_state_provider.get()
@@ -109,11 +123,11 @@ class InferenceService:
         self._conversation.add_assistant(response)
 
         if self._conversation_archive is not None:
-           self._conversation_archive.append(
-             session_id=str(self._conversation.session_id),
-             role="assistant",
-             content=response,
-    )
+                        self._conversation_archive.append(
+                                session_id=str(self._conversation.session_id),
+                                role="assistant",
+                                content=response,
+                        )
 
         return response
 
