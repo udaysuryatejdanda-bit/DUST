@@ -26,6 +26,8 @@ def test_dust_self_state_from_runtime():
         creator_name="D. UDAY SURYA TEJ",
         primary_user="XYZ",
         primary_user_confirmed=True,
+        creator_verified=True,
+        current_user_is_creator=True,
         backend="Ollama",
     )
 
@@ -37,6 +39,8 @@ def test_dust_self_state_from_runtime():
     assert state.primary_user == "XYZ"
     assert state.primary_user_confirmed is True
     assert state.backend == "Ollama"
+    assert state.creator_verified is True
+    assert state.current_user_is_creator is True
 
     description = state.describe()
 
@@ -48,3 +52,9 @@ def test_dust_self_state_from_runtime():
     assert "Primary user: XYZ" in description
     assert "Primary user confirmed: True" in description
     assert "Model backend: Ollama" in description
+
+def test_dust_self_state_defaults_to_unverified_creator():
+    state = DUSTSelfState()
+
+    assert state.creator_verified is False
+    assert state.current_user_is_creator is False

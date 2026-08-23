@@ -191,3 +191,25 @@ class DUSTOwnership:
             installation=InstallationIdentity.create(),
         )
 
+    def bind_creator_key(self, creator_key):
+        """Return ownership with a cryptographically authorized creator."""
+        from .ownership import CreatorIdentity, DUSTOwnership
+
+        if (
+            self._ownership.creator.public_key is not None
+            or self._ownership.creator.signature is not None
+        ):
+            raise RuntimeError(
+                "Creator authorization is already bound."
+            )
+
+        creator = CreatorIdentity.from_creator_key(
+            creator_key
+        )
+
+        self._ownership = DUSTOwnership(
+            creator=creator,
+            installation=self._ownership.installation,
+        )
+
+        return self._ownership

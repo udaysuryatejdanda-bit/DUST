@@ -56,3 +56,26 @@ class OwnershipService:
             return False
 
         return name.strip() == primary_user
+
+    def bind_creator_key(self, creator_key):
+        """Bind a trusted Creator Key to this DUST installation."""
+        from .ownership import CreatorIdentity, DUSTOwnership
+
+        if (
+            self._ownership.creator.public_key is not None
+            or self._ownership.creator.signature is not None
+        ):
+            raise RuntimeError(
+                "Creator authorization is already bound."
+            )
+
+        creator = CreatorIdentity.from_creator_key(
+            creator_key
+        )
+
+        self._ownership = DUSTOwnership(
+            creator=creator,
+            installation=self._ownership.installation,
+        )
+
+        return self._ownership

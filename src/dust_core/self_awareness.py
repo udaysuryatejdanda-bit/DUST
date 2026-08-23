@@ -34,6 +34,8 @@ class DUSTSelfState:
     creator_name: str = "Unknown"
     primary_user: str | None = None
     primary_user_confirmed: bool = False
+    creator_verified: bool = False
+    current_user_is_creator: bool = False
     
     capabilities: DUSTCapabilities = DUSTCapabilities()
 
@@ -49,6 +51,8 @@ class DUSTSelfState:
         creator_name: str = "Unknown",
         primary_user: str | None = None,
         primary_user_confirmed: bool = False,
+        creator_verified: bool = False,
+        current_user_is_creator: bool = False,
         capabilities: DUSTCapabilities | None = None,
     ) -> "DUSTSelfState":
         """Create a self-state snapshot from actual DUST runtime values."""
@@ -61,6 +65,8 @@ class DUSTSelfState:
             creator_name=creator_name,
             primary_user=primary_user,
             primary_user_confirmed=primary_user_confirmed,
+            creator_verified=creator_verified,
+            current_user_is_creator=current_user_is_creator,
             capabilities=capabilities or DUSTCapabilities(),
         )
 
@@ -76,6 +82,10 @@ class DUSTSelfState:
             f"Primary user: {self.primary_user or 'NOT INITIALIZED'}\n"
             f"Primary user confirmed: "
             f"{self.primary_user_confirmed}\n"
+            f"Creator authorization: "
+            f"{'VERIFIED' if self.creator_verified else 'UNVERIFIED'}\n"
+            f"Current user is creator: "
+            f"{'YES' if self.current_user_is_creator else 'NO'}\n"
             f"Identity: {self.identity_name}\n"
             f"Platform: {self.platform}\n"
             f"Runtime state: {self.runtime_state.value}\n"

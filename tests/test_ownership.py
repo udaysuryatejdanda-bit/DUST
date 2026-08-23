@@ -373,3 +373,42 @@ def test_creator_identity_rejects_malformed_signature():
         creator.verify(creator_key.public_key)
         is False
     )
+
+def test_creator_key_binding_authorizes_creator():
+    from dust_core.creator_key import CreatorKey
+
+    creator_key = CreatorKey.generate()
+    ownership = DUSTOwnership.create()
+
+    from dust_core.ownership_service import OwnershipService
+
+    service = OwnershipService(ownership)
+
+    updated = service.bind_creator_key(
+        creator_key
+    )
+
+    assert updated.creator.public_key
+    assert updated.creator.signature
+    assert updated.creator.name == CREATOR_NAME
+    assert updated.creator.profile_url == CREATOR_LINKEDIN
+
+    assert updated.creator.verify(
+        creator_key.public_key
+    ) is True
+
+def test_creator_key_binding_cannot_happen_twice():
+    from dust_core.creator_key import CreatorKey
+    from dust_core.ownership_service import OwnershipService
+
+    ownership = DUSTOwnership.create()
+    service = OwnershipService(ownership)
+
+    service.bind_creator_key(
+        CreatorKey.generate()
+    )
+
+    with pytest.raises(RuntimeError):
+        service.bind_creator_key(
+            CreatorKey.generate()
+        )

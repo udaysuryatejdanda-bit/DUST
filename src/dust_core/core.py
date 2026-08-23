@@ -23,6 +23,12 @@ from .conversation_consolidation_store import (
 )
 from .conversation_startup import ConversationStartup
 from .memory import MemoryStore
+import base64
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PublicKey,
+)
+
+from .creator_metadata import CREATOR_PUBLIC_KEY
 
 class DUSTCore:
     """Core engine for DUST."""
@@ -97,8 +103,36 @@ class DUSTCore:
             primary_user_confirmed = (
             self.ownership.installation.primary_user_confirmed
             )
+        creator_verified = False
 
-            capabilities = DUSTCapabilities(
+        if self.ownership is not None:
+            try:
+                trusted_public_key = Ed25519PublicKey.from_public_bytes(
+                    base64.b64decode(
+                        CREATOR_PUBLIC_KEY,
+                        validate=True,
+                    )
+                )
+
+                creator_verified = (
+                    self.ownership.creator.verify(
+                        trusted_public_key
+                    )
+                )
+            except (
+                ValueError,
+                TypeError,
+            ):
+                creator_verified = False
+
+        current_user_is_creator = (
+            creator_verified
+            and primary_user is not None
+            and primary_user.strip().casefold()
+            == creator_name.strip().casefold()
+        )
+
+        capabilities = DUSTCapabilities(
             local_inference=True,
             normal_inference=True,
             deep_inference=True,
@@ -123,6 +157,8 @@ class DUSTCore:
             creator_name=creator_name,
             primary_user=primary_user,
             primary_user_confirmed=primary_user_confirmed,
+            creator_verified=creator_verified,
+            current_user_is_creator=current_user_is_creator,
             capabilities=capabilities,
         )
     def get_ownership(self) -> OwnershipService:
@@ -133,6 +169,26 @@ class DUSTCore:
             )
 
         return self.ownership_service
+
+    def bind_creator_key(self, creator_key) -> None:
+        """Bind the real Creator Key to this DUST installation."""
+        if self.ownership_service is None:
+            raise RuntimeError(
+                "DUST ownership is not configured."
+            )
+
+        new_ownership = (
+            self.ownership_service.bind_creator_key(
+                creator_key
+            )
+        )
+
+        self.ownership = new_ownership
+
+        if self.ownership_store is not None:
+            self.ownership_store.save(
+                self.ownership
+            )
 
     def needs_ownership_initialization(self) -> bool:
         """Return whether DUST needs first-run primary-user setup."""

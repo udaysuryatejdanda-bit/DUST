@@ -593,3 +593,42 @@ def test_dust_core_memory_failure_does_not_prevent_startup():
     assert "Conversation consolidation failed" in (
         dust.get_errors()[0].message
     )
+
+def test_dust_core_binds_and_persists_creator_key(
+    tmp_path,
+):
+    from dust_core.creator_key import CreatorKey
+    from dust_core.ownership_store import OwnershipStore
+
+    ownership = DUSTOwnership.create()
+    store = OwnershipStore(
+        tmp_path / "ownership.json"
+    )
+
+    dust = DUSTCore(
+        WindowsPlatform(),
+        DUSTConfig(),
+        None,
+        None,
+        ownership,
+        store,
+    )
+
+    creator_key = CreatorKey.generate()
+
+    dust.bind_creator_key(
+        creator_key
+    )
+
+    assert dust.ownership.creator.public_key
+    assert dust.ownership.creator.signature
+
+    loaded = store.load()
+
+    assert loaded.creator.public_key == (
+        dust.ownership.creator.public_key
+    )
+
+    assert loaded.creator.signature == (
+        dust.ownership.creator.signature
+    )
