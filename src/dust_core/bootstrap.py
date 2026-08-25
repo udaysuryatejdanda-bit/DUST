@@ -36,7 +36,7 @@ def create_dust() -> DUSTCore:
     config = DUSTConfig()
     platform = WindowsPlatform()
 
-    model = QwenModel("qwen3:8b-q4_K_M")
+    model = QwenModel("richardyoung/qwythos-9b-abliterated:Q4_K_M")
     ai_component = AIComponent(model)
 
     identity = DUSTIdentity()
