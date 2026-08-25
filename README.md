@@ -12,3 +12,6 @@ V0.1.0 IS RELEASED GO CHECK IT OUT!
 - AI / Machine Learning
 - Git
 - GitHub
+
+#statement
+you are welcome to send me feedbacks and suggestions on this i am more than happy to learn anything new which can help this project get better mail :-udaysuryatejdanda@gmail.com
