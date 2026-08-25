@@ -30,6 +30,8 @@ class DUSTSelfState:
 
     current_model: str = "Unknown"
     backend: str = "Unknown"
+    active_brain: str = "Unknown"
+    available_brains: tuple[str, ...] = ()
 
     creator_name: str = "Unknown"
     primary_user: str | None = None
@@ -48,6 +50,8 @@ class DUSTSelfState:
         runtime_state: RuntimeState,
         current_model: str,
         backend: str,
+        active_brain: str = "Unknown",
+        available_brains: tuple[str, ...] = (),
         creator_name: str = "Unknown",
         primary_user: str | None = None,
         primary_user_confirmed: bool = False,
@@ -62,6 +66,8 @@ class DUSTSelfState:
             runtime_state=runtime_state,
             current_model=current_model,
             backend=backend,
+            active_brain=active_brain,
+            available_brains=available_brains,
             creator_name=creator_name,
             primary_user=primary_user,
             primary_user_confirmed=primary_user_confirmed,
@@ -91,6 +97,9 @@ class DUSTSelfState:
             f"Runtime state: {self.runtime_state.value}\n"
             f"Current model: {self.current_model}\n"
             f"Model backend: {self.backend}\n"
+            f"Active brain: {self.active_brain}\n"
+            f"Available brains: "
+            f"{', '.join(self.available_brains) if self.available_brains else 'NONE'}\n"
             f"Local inference: {availability(capabilities.local_inference)}\n"
             f"Normal inference: {availability(capabilities.normal_inference)}\n"
             f"Deep inference: {availability(capabilities.deep_inference)}\n"

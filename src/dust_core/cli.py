@@ -72,6 +72,37 @@ class DUSTCLI:
                 print("Inference mode: DEEP")
                 continue
 
+            if prompt == "/switch super saiyan":
+                try:
+                    active_model = self.core.switch_brain("qwythos")
+                    print(
+                        "⚡ Entering Super Saiyan mode. "
+                        f"Active brain: {active_model}"
+                    )
+                except (KeyError, RuntimeError) as exc:
+                    print(f"DUST ERROR: {exc}")
+
+                continue
+
+            if prompt == "/switch base":
+                try:
+                    active_model = self.core.switch_brain("qwen")
+                    print(f"DUST mode: BASE | Active brain: {active_model}")
+                except (KeyError, RuntimeError) as exc:
+                    print(f"DUST ERROR: {exc}")
+
+                continue
+
+            if prompt == "/brain-status":
+                try:
+                    state = self.core.self_state()
+                    print(f"Active model: {state.current_model}")
+                    print(f"Backend: {state.backend}")
+                except RuntimeError as exc:
+                    print(f"DUST ERROR: {exc}")
+
+                continue
+
             if not prompt.strip():
                 continue
 

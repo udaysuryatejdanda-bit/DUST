@@ -30,14 +30,23 @@ from .local_embedding_provider import (
 import threading
 from .memory_service import MemoryService
 from .automatic_memory import AutomaticMemoryCapture
+from .brain_manager import BrainManager
 
 def create_dust() -> DUSTCore:
     """Create a fully configured DUST instance."""
     config = DUSTConfig()
     platform = WindowsPlatform()
 
-    model = QwenModel("richardyoung/qwythos-9b-abliterated:Q4_K_M")
-    ai_component = AIComponent(model)
+    qwen_brain = QwenModel("qwen3:8b-q4_K_M")
+    qwythos_brain = QwenModel(
+        "richardyoung/qwythos-9b-abliterated:Q4_K_M"
+    )
+
+    brain_manager = BrainManager()
+    brain_manager.register("qwen", qwen_brain)
+    brain_manager.register("qwythos", qwythos_brain)
+
+    ai_component = AIComponent(brain_manager)
 
     identity = DUSTIdentity()
 
@@ -81,7 +90,7 @@ def create_dust() -> DUSTCore:
         embedding_provider=embedding_provider,
         embedding_store=embedding_store,
     )
-    
+
 
     conversation_consolidation_store = (
         ConversationConsolidationStore.load_or_create(
@@ -114,12 +123,12 @@ def create_dust() -> DUSTCore:
     component_manager.register(ai_component)
 
     inference_service = InferenceService(
-    ai_component,
-    identity,
-    conversation_archive=conversation_archive,
-    memory_retriever=memory_retriever,
-    automatic_memory_capture=automatic_memory_capture,
-)
+        ai_component,
+        identity,
+        conversation_archive=conversation_archive,
+        memory_retriever=memory_retriever,
+        automatic_memory_capture=automatic_memory_capture,
+    )
 
     dust = DUSTCore(
         platform,

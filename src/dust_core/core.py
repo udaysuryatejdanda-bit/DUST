@@ -132,6 +132,8 @@ class DUSTCore:
             == creator_name.strip().casefold()
         )
 
+        brain_manager = self.inference_service.brain_manager
+
         capabilities = DUSTCapabilities(
             local_inference=True,
             normal_inference=True,
@@ -145,22 +147,36 @@ class DUSTCore:
             web_access=False,
             tools=False,
             voice=False,
-            model_switching=False,
+            model_switching=brain_manager is not None,
         )
 
+        if brain_manager is not None:
+            current_model = brain_manager.active_name()
+            active_brain = brain_manager.active_id()
+            available_brains = brain_manager.list_available()
+            backend = "Ollama"
+        else:
+            current_model = self.inference_service.ai_component.model.name
+            active_brain = "Unknown"
+            available_brains = ()
+            backend = "Ollama"
+
         return DUSTSelfState.from_runtime(
-            identity_name=identity.name,
-            platform=self.platform_name(),
-            runtime_state=self.runtime_state,
-            current_model=identity.current_model,
-            backend=identity.model_backend,
-            creator_name=creator_name,
-            primary_user=primary_user,
-            primary_user_confirmed=primary_user_confirmed,
-            creator_verified=creator_verified,
-            current_user_is_creator=current_user_is_creator,
-            capabilities=capabilities,
+             identity_name=identity.name,
+             platform=self.platform_name(),
+             runtime_state=self.runtime_state,
+             current_model=current_model,
+             backend=backend,
+             active_brain=active_brain,
+             available_brains=available_brains,
+             creator_name=creator_name,
+             primary_user=primary_user,
+             primary_user_confirmed=primary_user_confirmed,
+             creator_verified=creator_verified,
+             current_user_is_creator=current_user_is_creator,
+             capabilities=capabilities,
         )
+
     def get_ownership(self) -> OwnershipService:
         """Return the DUST ownership service."""
         if self.ownership_service is None:
@@ -231,6 +247,15 @@ class DUSTCore:
             )
 
         return self.inference_service.ask(prompt, mode)
+
+    def switch_brain(self, brain_id: str) -> str:
+        """Switch DUST to another registered brain."""
+        if self.inference_service is None:
+            raise RuntimeError(
+                "DUST inference service is not configured."
+            )
+
+        return self.inference_service.switch_brain(brain_id)
 
     def clear_conversation(self) -> None:
         """Clear the current DUST conversation session."""

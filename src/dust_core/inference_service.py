@@ -7,21 +7,22 @@ from .conversation_archive import ConversationArchive
 from .memory_retriever import MemoryRetriever
 from .memory_context import MemoryContextAssembler
 from .automatic_memory import AutomaticMemoryCapture
+from .brain_manager import BrainManager
 
 class InferenceService:
     """Public inference interface for DUST."""
 
     def __init__(
-    self,
-    ai_component: AIComponent,
-    identity: DUSTIdentity | None = None,
-    self_state_provider: SelfStateProvider | None = None,
-    conversation: ConversationSession | None = None,
-    conversation_archive: ConversationArchive | None = None,
-    memory_retriever: MemoryRetriever | None = None,
-    memory_context_assembler: MemoryContextAssembler | None = None,
-    automatic_memory_capture: AutomaticMemoryCapture | None = None,
-):
+        self,
+        ai_component: AIComponent,
+        identity: DUSTIdentity | None = None,
+        self_state_provider: SelfStateProvider | None = None,
+        conversation: ConversationSession | None = None,
+        conversation_archive: ConversationArchive | None = None,
+        memory_retriever: MemoryRetriever | None = None,
+        memory_context_assembler: MemoryContextAssembler | None = None,
+        automatic_memory_capture: AutomaticMemoryCapture | None = None,
+    ):
         self._ai_component = ai_component
         self._identity = identity or DUSTIdentity()
         self._self_state_provider = self_state_provider
@@ -53,6 +54,33 @@ class InferenceService:
     def identity(self) -> DUSTIdentity:
         """Return the identity used by the inference layer."""
         return self._identity
+
+    @property
+    def ai_component(self) -> AIComponent:
+          """Return DUST's active AI component."""
+          return self._ai_component
+
+    @property
+    def brain_manager(self) -> BrainManager | None:
+        """Return the brain manager when multi-brain inference is configured."""
+        model = self._ai_component.model
+
+        if isinstance(model, BrainManager):
+          return model
+
+        return None
+
+    def switch_brain(self, brain_id: str) -> str:
+        """Switch DUST to another registered brain."""
+        brain_manager = self.brain_manager
+
+        if brain_manager is None:
+            raise RuntimeError(
+                "Multi-brain inference is not configured."
+            )
+
+        brain_manager.switch_to(brain_id)
+        return brain_manager.active_name()
 
     def ask(
         self,
@@ -123,11 +151,11 @@ class InferenceService:
         self._conversation.add_assistant(response)
 
         if self._conversation_archive is not None:
-                        self._conversation_archive.append(
-                                session_id=str(self._conversation.session_id),
-                                role="assistant",
-                                content=response,
-                        )
+            self._conversation_archive.append(
+                session_id=str(self._conversation.session_id),
+                role="assistant",
+                content=response,
+            )
 
         return response
 
@@ -137,3 +165,4 @@ class InferenceService:
     ) -> None:
         """Attach the authoritative DUST self-state provider."""
         self._self_state_provider = provider
+

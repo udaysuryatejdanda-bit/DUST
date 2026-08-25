@@ -24,6 +24,7 @@ from dust_core.local_embedding_provider import (
 from dust_core.memory import MemoryStore
 from dust_core.memory_embedding_store import MemoryEmbeddingStore
 from dust_core.memory_retriever import MemoryRetriever
+from dust_core.brain_manager import BrainManager
 
 
 def test_inference_service_forwards_request():
@@ -43,7 +44,6 @@ def test_inference_service_forwards_request():
     mode = ai.generate.call_args.args[1]
 
     assert "You are DUST." in contextual_prompt
-    assert "qwen3:8b-q4_K_M" in contextual_prompt
     assert "temporary and replaceable" in contextual_prompt
     assert "Current conversation:" in contextual_prompt
     assert "User: Hello" in contextual_prompt
@@ -79,7 +79,6 @@ def test_inference_service_uses_dust_identity():
     contextual_prompt = ai.generate.call_args.args[0]
 
     assert "You are DUST." in contextual_prompt
-    assert "qwen3:8b-q4_K_M" in contextual_prompt
     assert "temporary and replaceable" in contextual_prompt
     assert "What is your name?" in contextual_prompt
 
@@ -415,3 +414,27 @@ def test_inference_service_automatically_persists_durable_memory():
     )
 
     memory_service.save.assert_called_once()
+
+def test_switch_brain_uses_brain_manager():
+    class FakeModel:
+        def __init__(self, model_name: str):
+            self._model_name = model_name
+
+        @property
+        def name(self) -> str:
+            return self._model_name
+
+        def generate(self, prompt, mode=None) -> str:
+            return prompt
+
+    brain_manager = BrainManager()
+    brain_manager.register("qwen", FakeModel("qwen-8b"))
+    brain_manager.register("qwythos", FakeModel("qwythos-9b"))
+
+    ai = AIComponent(brain_manager)
+    service = InferenceService(ai)
+
+    result = service.switch_brain("qwythos")
+
+    assert result == "qwythos-9b"
+    assert brain_manager.active_id() == "qwythos"
