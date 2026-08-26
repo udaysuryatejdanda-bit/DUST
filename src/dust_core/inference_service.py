@@ -8,6 +8,7 @@ from .memory_retriever import MemoryRetriever
 from .memory_context import MemoryContextAssembler
 from .automatic_memory import AutomaticMemoryCapture
 from .brain_manager import BrainManager
+from .switch_brain_action import SwitchBrainAction
 
 class InferenceService:
     """Public inference interface for DUST."""
@@ -79,8 +80,13 @@ class InferenceService:
                 "Multi-brain inference is not configured."
             )
 
-        brain_manager.switch_to(brain_id)
-        return brain_manager.active_name()
+        action = SwitchBrainAction(brain_manager)
+        result = action.execute(brain_id=brain_id)
+
+        if not result.success:
+            raise KeyError(result.message)
+
+        return result.data["model"]
 
     def ask(
         self,

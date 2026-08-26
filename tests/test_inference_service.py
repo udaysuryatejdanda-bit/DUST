@@ -25,6 +25,8 @@ from dust_core.memory import MemoryStore
 from dust_core.memory_embedding_store import MemoryEmbeddingStore
 from dust_core.memory_retriever import MemoryRetriever
 from dust_core.brain_manager import BrainManager
+from dust_core.brain_manager import BrainManager
+from dust_core.qwen_model import QwenModel
 
 
 def test_inference_service_forwards_request():
@@ -437,4 +439,25 @@ def test_switch_brain_uses_brain_manager():
     result = service.switch_brain("qwythos")
 
     assert result == "qwythos-9b"
+    assert brain_manager.active_id() == "qwythos"
+
+def test_switch_brain_routes_through_action():
+    brain_manager = BrainManager()
+
+    qwen = QwenModel("qwen3:8b-q4_K_M")
+    qwythos = QwenModel(
+        "richardyoung/qwythos-9b-abliterated:Q4_K_M"
+    )
+
+    brain_manager.register("qwen", qwen)
+    brain_manager.register("qwythos", qwythos)
+
+    ai = AIComponent(brain_manager)
+    service = InferenceService(ai)
+
+    result = service.switch_brain("qwythos")
+
+    assert result == (
+        "richardyoung/qwythos-9b-abliterated:Q4_K_M"
+    )
     assert brain_manager.active_id() == "qwythos"
