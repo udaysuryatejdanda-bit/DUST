@@ -1,26 +1,29 @@
 from .conversation_summarizer import ConversationSummarizer
-from .ai_component import AIComponent
+from .brain_manager import BrainManager
 
 
 class LocalConversationSummarizer:
-    """Run conversation summarization through a local DUST AI component."""
+    """Compress conversation using the currently selected DUST brain."""
 
-    def __init__(self, ai_component: AIComponent):
-        self._ai_component = ai_component
+    def __init__(self, brain_manager: BrainManager):
+        self._brain_manager = brain_manager
         self._summarizer = ConversationSummarizer(
             self._generate,
         )
 
     def _generate(self, prompt: str, mode):
-        """Generate a response through the local AI component."""
-        return self._ai_component.generate(prompt, mode)
+        """Generate compression output using the active brain."""
+        return self._brain_manager.generate(
+            prompt,
+            mode,
+        )
 
     def summarize(
         self,
         period_date,
         messages,
     ):
-        """Summarize archived conversation using the local model."""
+        """Summarize archived conversation."""
         return self._summarizer.summarize(
             period_date,
             messages,

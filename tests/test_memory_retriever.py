@@ -299,8 +299,8 @@ def test_retriever_reuses_persisted_embeddings(tmp_path):
     retriever.retrieve("memory")
 
     assert embedding_store.get(
-        "conversation",
-        "2026-08-20",
+    "conversation",
+    "2026-08-20:1",
     ) is not None
 
 def test_retriever_does_not_reembed_existing_memory(tmp_path):
@@ -354,6 +354,57 @@ def test_retriever_does_not_reembed_existing_memory(tmp_path):
 
     # Only the query should need a new embedding on the second retrieval.
     assert second_call_count == first_call_count + 1
+
+def test_retriever_reembeds_when_memory_content_changes(tmp_path):
+    class CountingProvider(FakeEmbeddingProvider):
+        def __init__(self):
+            self.document_calls = 0
+
+        def embed_document(
+            self,
+            text: str,
+        ) -> tuple[float, ...]:
+            self.document_calls += 1
+            return super().embed_document(text)
+
+    provider = CountingProvider()
+
+    conversation_store = ConversationMemoryStore()
+
+    conversation_store.add(
+        DailyConversationMemory(
+            period_date=date(2026, 8, 20),
+            summary="Original memory compression.",
+        )
+    )
+
+    memory_store = MemoryStore()
+
+    embedding_store = MemoryEmbeddingStore(
+        tmp_path / "embeddings.json"
+    )
+
+    retriever = MemoryRetriever(
+        conversation_memory_store=conversation_store,
+        memory_store=memory_store,
+        embedding_provider=provider,
+        embedding_store=embedding_store,
+    )
+
+    retriever.retrieve("memory")
+
+    assert provider.document_calls == 1
+
+    conversation_store.add(
+        DailyConversationMemory(
+            period_date=date(2026, 8, 20),
+            summary="Changed memory competition details.",
+        )
+    )
+
+    retriever.retrieve("memory")
+
+    assert provider.document_calls == 2
 
 def test_retriever_reuses_stored_embedding(tmp_path):
     class CountingProvider(FakeEmbeddingProvider):

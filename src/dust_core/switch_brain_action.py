@@ -16,6 +16,15 @@ class SwitchBrainAction(Action):
 
     def execute(self, brain_id: str, **kwargs: Any) -> ActionResult:
         try:
+            if self._brain_manager.active_id() == brain_id:
+                return ActionResult(
+                    success=True,
+                    message=f"Brain '{brain_id}' is already active.",
+                    data={
+                        "active_brain": brain_id,
+                        "model": self._brain_manager.active_name(),
+                    },
+                )
             self._brain_manager.switch_to(brain_id)
         except KeyError as exc:
             return ActionResult(

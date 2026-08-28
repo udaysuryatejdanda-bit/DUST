@@ -1,5 +1,6 @@
 from .core import DUSTCore
 from .inference import InferenceMode
+from datetime import date
 
 
 class DUSTCLI:
@@ -89,6 +90,41 @@ class DUSTCLI:
                     active_model = self.core.switch_brain("qwen")
                     print(f"DUST mode: BASE | Active brain: {active_model}")
                 except (KeyError, RuntimeError) as exc:
+                    print(f"DUST ERROR: {exc}")
+
+                continue
+
+            if prompt.startswith("/compress-date "):
+                date_text = prompt[len("/compress-date "):].strip()
+
+                try:
+                    period_date = date.fromisoformat(date_text)
+                except ValueError:
+                    print(
+                        "DUST ERROR: Use /compress-date YYYY-MM-DD"
+                    )
+                    continue
+
+                try:
+                    memory = self.core.compress_conversation_date(
+                        period_date
+                    )
+
+                    print(
+                        f"✓ Conversation memory created for "
+                        f"{period_date.isoformat()}."
+                    )
+
+                    print(
+                        f"Compressed units: {len(memory)}"
+                    )
+
+                    for unit in memory:
+                        print(
+                            f"[{unit.order}] {unit.summary}"
+                        )
+
+                except (ValueError, RuntimeError) as exc:
                     print(f"DUST ERROR: {exc}")
 
                 continue

@@ -9,6 +9,8 @@ from .memory_context import MemoryContextAssembler
 from .automatic_memory import AutomaticMemoryCapture
 from .brain_manager import BrainManager
 from .switch_brain_action import SwitchBrainAction
+import json
+import re
 
 class InferenceService:
     """Public inference interface for DUST."""
@@ -154,6 +156,56 @@ class InferenceService:
             mode,
         )
 
+        action_request = self._parse_action_request(response)
+
+        if action_request is not None:
+            brain_id = action_request["brain_id"]
+
+            brain_manager = self.brain_manager
+
+            if brain_manager is None:
+                response = (
+                    "The requested brain switch is unavailable."
+                )
+            else:
+                action = SwitchBrainAction(brain_manager)
+                result = action.execute(
+                    brain_id=brain_id,
+                )
+
+                if result.success:
+                    updated_state = None
+
+                    if self._self_state_provider is not None:
+                        updated_state = (
+                            self._self_state_provider.get()
+                        )
+
+                    contextual_prompt += (
+                        "\n\nThe requested brain-switch action "
+                        "was executed successfully.\n"
+                        f"Action result: {result.message}\n"
+                    )
+
+                    if updated_state is not None:
+                        contextual_prompt += (
+                            "Updated authoritative DUST self-state:\n"
+                            f"{updated_state.describe()}\n"
+                        )
+
+                    contextual_prompt += (
+                        "\nThe action is complete. "
+                        "Respond normally to the user's request. "
+                        "Do not output another action request."
+                    )
+
+                    response = self._ai_component.generate(
+                        contextual_prompt,
+                        mode,
+                    )
+                else:
+                    response = result.message
+
         self._conversation.add_assistant(response)
 
         if self._conversation_archive is not None:
@@ -172,3 +224,32 @@ class InferenceService:
         """Attach the authoritative DUST self-state provider."""
         self._self_state_provider = provider
 
+    @staticmethod
+    def _parse_action_request(response: str) -> dict | None:
+        """Parse one exact DUST action request."""
+        match = re.fullmatch(
+            r"\s*<ACTION>\s*(\{.*\})\s*</ACTION>\s*",
+            response,
+            re.DOTALL,
+        )
+
+        if match is None:
+            return None
+
+        try:
+            action = json.loads(match.group(1))
+        except json.JSONDecodeError:
+            return None
+
+        if not isinstance(action, dict):
+            return None
+
+        if action.get("name") != "switch_brain":
+            return None
+
+        brain_id = action.get("brain_id")
+
+        if not isinstance(brain_id, str) or not brain_id.strip():
+            return None
+
+        return action

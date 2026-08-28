@@ -12,6 +12,7 @@ class MemoryEmbeddingRecord:
     kind: str
     source_key: str
     model_name: str
+    content_hash: str
     vector: tuple[float, ...]
     created_at: datetime = field(
         default_factory=lambda: datetime.now(timezone.utc)
@@ -27,19 +28,20 @@ class MemoryEmbeddingRecord:
 class MemoryEmbeddingStore:
     """Persist embeddings used by DUST memory retrieval."""
 
-    SCHEMA_VERSION = 1
+    SCHEMA_VERSION = 2
 
     def __init__(self, path: Path):
         self._path = path
         self._embeddings: dict[tuple[str, str], MemoryEmbeddingRecord] = {}
 
     def is_compatible(
-        self,
-        kind: str,
-        source_key: str,
-        model_name: str,
-        dimension: int,
-    ) -> bool:
+    self,
+    kind: str,
+    source_key: str,
+    model_name: str,
+    content_hash: str,
+    dimension: int,
+) -> bool:
         """Return whether a stored embedding matches the requested configuration."""
         record = self.get(
             kind=kind,
@@ -50,9 +52,10 @@ class MemoryEmbeddingStore:
             return False
 
         return (
-            record.model_name == model_name
-            and record.dimension == dimension
-        )
+    record.model_name == model_name
+    and record.content_hash == content_hash
+    and record.dimension == dimension
+    )
 
     @property
     def path(self) -> Path:
@@ -60,16 +63,18 @@ class MemoryEmbeddingStore:
         return self._path
 
     def upsert(
-        self,
-        kind: str,
-        source_key: str,
-        model_name: str,
-        vector: tuple[float, ...],
-    ) -> MemoryEmbeddingRecord:
+    self,
+    kind: str,
+    source_key: str,
+    model_name: str,
+    content_hash: str,
+    vector: tuple[float, ...],
+) -> MemoryEmbeddingRecord:
         """Create or replace an embedding."""
         kind = kind.strip()
         source_key = source_key.strip()
         model_name = model_name.strip()
+        content_hash = content_hash.strip()
 
         if not kind:
             raise ValueError("Embedding kind cannot be empty.")
@@ -83,6 +88,11 @@ class MemoryEmbeddingStore:
             raise ValueError(
                 "Embedding model name cannot be empty."
             )
+
+        if not content_hash:
+         raise ValueError(
+         "Embedding content hash cannot be empty."
+        )
 
         if not vector:
             raise ValueError(
@@ -114,21 +124,22 @@ class MemoryEmbeddingStore:
         existing = self._embeddings.get(key)
 
         record = MemoryEmbeddingRecord(
-            kind=kind,
-            source_key=source_key,
-            model_name=model_name,
-            vector=normalized_vector,
-            created_at=(
-                existing.created_at
-                if existing is not None
-                else now
-            ),
-            updated_at=(
-                now
-                if existing is not None
-                else None
-            ),
-        )
+    kind=kind,
+    source_key=source_key,
+    model_name=model_name,
+    content_hash=content_hash,
+    vector=normalized_vector,
+    created_at=(
+        existing.created_at
+        if existing is not None
+        else now
+    ),
+    updated_at=(
+        now
+        if existing is not None
+        else None
+    ),
+)
 
         self._embeddings[key] = record
 
@@ -190,6 +201,7 @@ class MemoryEmbeddingStore:
                     "kind": record.kind,
                     "source_key": record.source_key,
                     "model_name": record.model_name,
+                    "content_hash": record.content_hash,
                     "dimension": record.dimension,
                     "vector": list(record.vector),
                     "created_at": record.created_at.isoformat(),
@@ -229,7 +241,9 @@ class MemoryEmbeddingStore:
             path.read_text(encoding="utf-8")
         )
 
-        if payload.get("schema_version") != cls.SCHEMA_VERSION:
+        schema_version = payload.get("schema_version")
+
+        if schema_version not in (1, cls.SCHEMA_VERSION):
             raise ValueError(
                 "Unsupported memory embedding schema version."
             )
@@ -257,6 +271,10 @@ class MemoryEmbeddingStore:
                 source_key=item["source_key"],
                 model_name=item["model_name"],
                 vector=vector,
+                content_hash=item.get(
+                  "content_hash",
+                    "legacy-schema-1",
+                ),
                 created_at=datetime.fromisoformat(
                     item["created_at"]
                 ),

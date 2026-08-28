@@ -34,3 +34,20 @@ def test_qwen_model_inference_modes():
             think=True,
             stream=False,
         )
+
+def test_qwen_model_strips_deep_reasoning_from_response():
+    model = QwenModel("qwen3:8b-q4_K_M")
+
+    with patch("dust_core.qwen_model.ollama.generate") as mock_generate:
+        mock_generate.return_value.response = (
+            "internal reasoning here\n"
+            "</think>\n\n"
+            "Final answer"
+        )
+
+        result = model.generate(
+            "Think deeply",
+            InferenceMode.DEEP,
+        )
+
+        assert result == "Final answer"

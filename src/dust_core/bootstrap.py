@@ -103,7 +103,7 @@ def create_dust() -> DUSTCore:
     )
 
     local_summarizer = LocalConversationSummarizer(
-        ai_component
+        brain_manager
     )
 
     conversation_consolidation_service = (
@@ -113,6 +113,7 @@ def create_dust() -> DUSTCore:
             summarizer=local_summarizer,
             memory_store=conversation_memory_store,
             consolidation_store=conversation_consolidation_store,
+            brain_manager=brain_manager,
         )
     )
     conversation_startup = ConversationStartup(

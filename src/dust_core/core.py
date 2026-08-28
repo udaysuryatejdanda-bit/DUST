@@ -29,6 +29,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 )
 
 from .creator_metadata import CREATOR_PUBLIC_KEY
+from datetime import date, datetime, timezone
 
 class DUSTCore:
     """Core engine for DUST."""
@@ -375,6 +376,20 @@ class DUSTCore:
             )
 
         return self.conversation_consolidation_service
+
+    def compress_conversation_date(
+    self,
+    period_date: date,
+    ):
+       """Manually consolidate one archived conversation day."""
+       if self.conversation_consolidation_service is None:
+        raise RuntimeError(
+            "Conversation consolidation is not configured."
+        )
+
+       return self.conversation_consolidation_service.consolidate_period(
+        period_date
+    )
 
     def run_conversation_startup(self) -> None:
         """Run overdue conversation consolidation without blocking startup."""

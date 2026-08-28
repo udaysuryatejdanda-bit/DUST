@@ -27,5 +27,12 @@ class QwenModel(Model):
             stream=False,
         )
 
-        return response.response or ""
+        text = response.response or ""
+
+        if mode == InferenceMode.DEEP:
+            marker = "</think>"
+            if marker in text:
+                text = text.split(marker, 1)[1].lstrip()
+
+        return text
     

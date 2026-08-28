@@ -35,3 +35,18 @@ def test_switch_brain_action_rejects_unknown_brain():
 
     assert result.success is False
     assert "not registered" in result.message
+
+def test_switch_brain_action_handles_already_active_brain():
+    manager = BrainManager()
+
+    qwen = QwenModel("qwen3:8b-q4_K_M")
+    manager.register("qwen", qwen)
+
+    action = SwitchBrainAction(manager)
+
+    result = action.execute(brain_id="qwen")
+
+    assert result.success is True
+    assert result.data["active_brain"] == "qwen"
+    assert result.data["model"] == "qwen3:8b-q4_K_M"
+    assert "already active" in result.message

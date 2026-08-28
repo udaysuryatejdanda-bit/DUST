@@ -1,3 +1,4 @@
+import hashlib
 import math
 import re
 from dataclasses import dataclass
@@ -5,10 +6,7 @@ from datetime import date, datetime, timezone
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
-from .conversation_memory import (
-    ConversationMemoryStore,
-    DailyConversationMemory,
-)
+from .conversation_memory import ConversationMemoryStore
 from .memory import MemoryRecord, MemoryStore
 from .memory_embedding_store import MemoryEmbeddingStore
 
@@ -254,16 +252,19 @@ class MemoryRetriever:
         documents: list[_MemoryDocument] = []
 
         for memory in (
-            self._conversation_memory_store.list_memories()
-        ):
-            documents.append(
-                _MemoryDocument(
-                    kind="conversation",
-                    source_key=memory.period_date.isoformat(),
-                    content=memory.as_text(),
-                    reference_date=memory.period_date,
-                )
-            )
+    self._conversation_memory_store.list_units()
+):
+         documents.append(
+        _MemoryDocument(
+            kind="conversation",
+            source_key=(
+                f"{memory.period_date.isoformat()}:"
+                f"{memory.order}"
+            ),
+            content=memory.as_text(),
+            reference_date=memory.period_date,
+        )
+    )
 
         for memory in self._memory_store.list_memories():
             reference_datetime = (
@@ -472,6 +473,13 @@ class MemoryRetriever:
 
         return tuple(scores)
 
+    @staticmethod
+    def _content_hash(content: str) -> str:
+        """Return a stable hash of the document content."""
+        return hashlib.sha256(
+            content.encode("utf-8")
+        ).hexdigest()
+
     def _semantic_scores(
         self,
         query: str,
@@ -481,35 +489,50 @@ class MemoryRetriever:
         tuple[tuple[float, ...], ...],
     ]:
         """Calculate semantic scores and retain document embeddings."""
+
         query_embedding = self._embedding_provider.embed_query(
             query
         )
 
         document_embeddings: list[tuple[float, ...]] = []
+        model_name = self._embedding_model_name()
 
         for document in documents:
+            content_hash = self._content_hash(
+                document.content
+            )
+
             record = self._embedding_store.get(
                 kind=document.kind,
                 source_key=document.source_key,
             )
 
-            if (
+            needs_embedding = (
                 record is None
-                or record.model_name
-                != self._embedding_model_name()
-            ):
+                or record.model_name != model_name
+                or record.content_hash != content_hash
+            )
+
+            if needs_embedding:
+                vector = (
+                    self._embedding_provider.embed_document(
+                        document.content
+                    )
+                )
+
                 record = self._embedding_store.upsert(
                     kind=document.kind,
                     source_key=document.source_key,
-                    model_name=self._embedding_model_name(),
-                    vector=self._embedding_provider.embed_document(
-                        document.content
-                    ),
+                    model_name=model_name,
+                    content_hash=content_hash,
+                    vector=vector,
                 )
 
                 self._embedding_store.save()
 
-            document_embeddings.append(record.vector)
+            document_embeddings.append(
+                record.vector
+            )
 
         semantic_scores = tuple(
             self._cosine_similarity(

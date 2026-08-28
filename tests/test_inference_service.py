@@ -461,3 +461,29 @@ def test_switch_brain_routes_through_action():
         "richardyoung/qwythos-9b-abliterated:Q4_K_M"
     )
     assert brain_manager.active_id() == "qwythos"
+
+def test_inference_service_executes_model_requested_brain_switch():
+    brain_manager = BrainManager()
+
+    qwen = QwenModel("qwen3:8b-q4_K_M")
+    qwythos = QwenModel(
+        "richardyoung/qwythos-9b-abliterated:Q4_K_M"
+    )
+
+    brain_manager.register("qwen", qwen)
+    brain_manager.register("qwythos", qwythos)
+
+    ai = Mock(spec=AIComponent)
+    ai.model = brain_manager
+    ai.generate.side_effect = [
+        '<ACTION>{"name":"switch_brain","brain_id":"qwythos"}</ACTION>',
+        "I switched brains and can continue.",
+    ]
+
+    service = InferenceService(ai)
+
+    response = service.ask("Use whichever brain you think is better.")
+
+    assert response == "I switched brains and can continue."
+    assert brain_manager.active_id() == "qwythos"
+    assert ai.generate.call_count == 2

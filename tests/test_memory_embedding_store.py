@@ -15,11 +15,12 @@ def test_embedding_store_upserts_and_gets():
     )
 
     record = store.upsert(
-        kind="conversation",
-        source_key="2026-08-20",
-        model_name="test-embedding-model",
-        vector=(0.1, 0.2, 0.3),
-    )
+    kind="conversation",
+    source_key="2026-08-20",
+    model_name="test-embedding-model",
+    content_hash="hash-a",
+    vector=(0.1, 0.2, 0.3),
+)
 
     assert record.kind == "conversation"
     assert record.source_key == "2026-08-20"
@@ -42,15 +43,17 @@ def test_embedding_store_updating_preserves_creation_time():
         kind="long_term",
         source_key="user_name",
         model_name="model-a",
-        vector=(1.0, 0.0),
+        content_hash="hash-a",
+        vector=(1.0, 0.0), 
     )
 
     second = store.upsert(
-        kind="long_term",
-        source_key="user_name",
-        model_name="model-a",
-        vector=(0.0, 1.0),
-    )
+    kind="long_term",
+    source_key="user_name",
+    model_name="model-a",
+    content_hash="hash-b",
+    vector=(0.0, 1.0),
+)
 
     assert second.created_at == first.created_at
     assert second.updated_at is not None
@@ -66,6 +69,7 @@ def test_embedding_store_lists_in_stable_order():
         kind="long_term",
         source_key="z",
         model_name="model",
+        content_hash="hash-b",
         vector=(1.0,),
     )
 
@@ -73,6 +77,7 @@ def test_embedding_store_lists_in_stable_order():
         kind="conversation",
         source_key="2026-08-20",
         model_name="model",
+        content_hash="hash-b",
         vector=(2.0,),
     )
 
@@ -80,6 +85,7 @@ def test_embedding_store_lists_in_stable_order():
         kind="long_term",
         source_key="a",
         model_name="model",
+        content_hash="hash-b",
         vector=(3.0,),
     )
 
@@ -104,6 +110,7 @@ def test_embedding_store_delete_and_clear():
         kind="long_term",
         source_key="user_name",
         model_name="model",
+        content_hash="hash-b",
         vector=(1.0,),
     )
 
@@ -121,6 +128,7 @@ def test_embedding_store_delete_and_clear():
         kind="conversation",
         source_key="2026-08-20",
         model_name="model",
+        content_hash="hash-b",
         vector=(1.0,),
     )
 
@@ -138,6 +146,7 @@ def test_embedding_store_persists(tmp_path: Path):
         kind="long_term",
         source_key="favorite_language",
         model_name="test-model",
+        content_hash="hash-b",
         vector=(0.25, 0.5, 0.75),
     )
 
@@ -182,6 +191,7 @@ def test_embedding_store_rejects_invalid_vectors():
             kind="long_term",
             source_key="test",
             model_name="model",
+            content_hash="hash-b",
             vector=(),
         )
 
@@ -190,6 +200,7 @@ def test_embedding_store_rejects_invalid_vectors():
             kind="long_term",
             source_key="test",
             model_name="model",
+            content_hash="hash-b",
             vector=(float("nan"),),
         )
 
@@ -198,6 +209,7 @@ def test_embedding_store_rejects_invalid_vectors():
             kind="long_term",
             source_key="test",
             model_name="model",
+            content_hash="hash-b",
             vector=(float("inf"),),
         )
 
@@ -210,6 +222,7 @@ def test_embedding_record_reports_dimension():
         kind="conversation",
         source_key="2026-08-22",
         model_name="test-model",
+        content_hash="hash-b",
         vector=(1.0, 2.0, 3.0),
     )
 
@@ -224,6 +237,7 @@ def test_embedding_store_rejects_corrupt_dimension(tmp_path):
         kind="conversation",
         source_key="2026-08-22",
         model_name="test-model",
+        content_hash="hash-b",
         vector=(1.0, 2.0, 3.0),
     )
     store.save()
@@ -251,26 +265,73 @@ def test_embedding_store_compatibility(tmp_path):
         kind="conversation",
         source_key="2026-08-22",
         model_name="test-model",
+        content_hash="hash-b",
+        vector=(1.0, 2.0, 3.0),
+    )
+
+    assert store.is_compatible(
+            "conversation",
+            "2026-08-22",
+            "test-model",
+            "hash-b",
+            3,
+        )
+
+    assert not store.is_compatible(
+            "conversation",
+            "2026-08-22",
+            "test-model",
+            "hash-a",
+            384,
+        )
+
+    assert not store.is_compatible(
+            "conversation",
+            "2026-08-22",
+            "other-model",
+            "hash-a",
+            3,
+        )
+    
+def test_embedding_store_detects_changed_content_hash():
+    store = MemoryEmbeddingStore(
+        Path("embeddings.json")
+    )
+
+    store.upsert(
+        kind="conversation",
+        source_key="2026-08-22:1",
+        model_name="test-model",
+        content_hash="hash-a",
         vector=(1.0, 2.0, 3.0),
     )
 
     assert store.is_compatible(
         "conversation",
-        "2026-08-22",
+        "2026-08-22:1",
         "test-model",
+        "hash-a",
         3,
     )
 
     assert not store.is_compatible(
         "conversation",
-        "2026-08-22",
+        "2026-08-22:1",
         "test-model",
-        384,
-    )
-
-    assert not store.is_compatible(
-        "conversation",
-        "2026-08-22",
-        "other-model",
+        "hash-b",
         3,
     )
+
+def test_embedding_store_rejects_empty_content_hash():
+    store = MemoryEmbeddingStore(
+        Path("embeddings.json")
+    )
+
+    with pytest.raises(ValueError):
+        store.upsert(
+            kind="conversation",
+            source_key="2026-08-22:1",
+            model_name="test-model",
+            content_hash="",
+            vector=(1.0, 2.0, 3.0),
+        )
