@@ -17,14 +17,14 @@ class ConversationConsolidationService:
     """Consolidate eligible raw conversation days into daily memories."""
 
     def __init__(
-    self,
-    archive: ConversationArchive,
-    consolidator: ConversationConsolidator,
-    summarizer: LocalConversationSummarizer,
-    memory_store: ConversationMemoryStore,
-    consolidation_store: ConversationConsolidationStore,
-    brain_manager: BrainManager,
-):
+        self,
+        archive: ConversationArchive,
+        consolidator: ConversationConsolidator,
+        summarizer: LocalConversationSummarizer,
+        memory_store: ConversationMemoryStore,
+        consolidation_store: ConversationConsolidationStore,
+        brain_manager: BrainManager,
+    ):
         self._archive = archive
         self._consolidator = consolidator
         self._summarizer = summarizer
@@ -47,6 +47,47 @@ class ConversationConsolidationService:
             for period in self._consolidator.eligible_periods(now)
             if not self._consolidation_store.contains(period)
         )
+
+    def recompress_period(
+        self,
+        period_date: date,
+    ) -> tuple[ConversationMemoryUnit, ...]:
+        """Recompress one raw conversation day from scratch."""
+
+        messages = self._archive.get_for_date(period_date)
+
+        if not messages:
+            raise ValueError(
+                f"No archived conversation exists for {period_date}."
+            )
+
+        previous_brain_id = self._brain_manager.active_id()
+
+        try:
+            self._brain_manager.switch_to("qwythos")
+
+            units = self._summarizer.summarize(
+                period_date,
+                messages,
+            )
+
+        finally:
+            self._brain_manager.switch_to(
+                previous_brain_id
+            )
+
+        self._memory_store.add_units(
+            period_date,
+            units,
+        )
+        self._memory_store.save()
+
+        if not self._consolidation_store.contains(period_date):
+            self._consolidation_store.add(period_date)
+            self._consolidation_store.save()
+
+        return units
+
 
     def consolidate_period(
         self,

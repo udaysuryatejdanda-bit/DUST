@@ -129,6 +129,41 @@ class DUSTCLI:
 
                 continue
 
+            if prompt.startswith("/recompress-date "):
+                date_text = prompt[len("/recompress-date "):].strip()
+
+                try:
+                    period_date = date.fromisoformat(date_text)
+                except ValueError:
+                    print(
+                        "DUST ERROR: Use /recompress-date YYYY-MM-DD"
+                    )
+                    continue
+
+                try:
+                    memory = self.core.recompress_conversation_date(
+                        period_date
+                    )
+
+                    print(
+                        f"✓ Conversation memory recompressed for "
+                        f"{period_date.isoformat()}."
+                    )
+
+                    print(
+                        f"Compressed units: {len(memory)}"
+                    )
+
+                    for unit in memory:
+                        print(
+                            f"[{unit.order}] {unit.summary}"
+                        )
+
+                except (ValueError, RuntimeError) as exc:
+                    print(f"DUST ERROR: {exc}")
+
+                continue
+
             if prompt == "/brain-status":
                 try:
                     state = self.core.self_state()

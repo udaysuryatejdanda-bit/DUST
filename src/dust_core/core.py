@@ -391,6 +391,20 @@ class DUSTCore:
         period_date
     )
 
+    def recompress_conversation_date(
+       self,
+       period_date: date,
+):
+      """Recompress one archived conversation day."""
+      if self.conversation_consolidation_service is None:
+          raise RuntimeError(
+            "Conversation consolidation is not configured."
+        )
+
+      return self.conversation_consolidation_service.recompress_period(
+        period_date
+    )
+
     def run_conversation_startup(self) -> None:
         """Run overdue conversation consolidation without blocking startup."""
         if self.conversation_startup is None:
