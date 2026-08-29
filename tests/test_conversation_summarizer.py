@@ -323,3 +323,25 @@ def test_conversation_summarizer_rejects_message_gap():
             response,
             message_count=10,
         )
+
+def test_conversation_summarizer_extracts_json_from_model_chatter():
+    response = (
+        "I will provide the requested summary now.\n"
+        "<think>Internal reasoning.</think>\n"
+        "{\"summary\":\"Worked.\","
+        "\"important_facts\":[],"
+        "\"decisions\":[],"
+        "\"open_topics\":[]}\n"
+        "End."
+    )
+
+    summarizer = ConversationSummarizer(
+        lambda _prompt, _mode: response
+    )
+
+    parsed = summarizer._parse_response(
+        response,
+        message_count=2,
+    )
+
+    assert parsed["summary"] == "Worked."

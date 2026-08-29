@@ -16,6 +16,7 @@ class LocalConversationSummarizer:
         return self._brain_manager.generate(
             prompt,
             mode,
+            num_predict=2048,
         )
 
     def summarize(

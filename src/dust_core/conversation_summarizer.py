@@ -75,10 +75,14 @@ class ConversationSummarizer:
                 ball_number=len(units) + 1,
             )
 
-            response = self._generate(
-                prompt,
-                InferenceMode.NORMAL,
+            response = self._generate(prompt, InferenceMode.NORMAL)
+
+            print(
+                f"\n[DUST DEBUG] Compression response "
+                f"for ball {len(units) + 1} "
+                f"(messages {message_start}-{message_end}):"
             )
+            print(repr(response))
 
             try:
                 payload = self._parse_response(
@@ -100,6 +104,13 @@ class ConversationSummarizer:
                     repaired_prompt,
                     InferenceMode.NORMAL,
                 )
+
+                print(
+                    f"\n[DUST DEBUG] Invalid compression response "
+                    f"for ball {len(units) + 1} "
+                    f"(messages {message_start}-{message_end}):"
+                )
+                print(repr(repaired_response))
 
                 payload = self._parse_response(
                     repaired_response,
@@ -256,24 +267,15 @@ class ConversationSummarizer:
 
         try:
             payload = json.loads(cleaned_response)
-
         except json.JSONDecodeError:
-            start = cleaned_response.find("{")
-            end = cleaned_response.rfind("}")
+            payload = self._extract_json_object(
+                cleaned_response
+            )
 
-            if start == -1 or end == -1 or end <= start:
+            if payload is None:
                 raise ValueError(
                     "Conversation summarizer returned invalid JSON."
                 )
-
-            candidate = cleaned_response[start:end + 1]
-
-            try:
-                payload = json.loads(candidate)
-            except json.JSONDecodeError as exc:
-                raise ValueError(
-                    "Conversation summarizer returned invalid JSON."
-                ) from exc
 
         if not isinstance(payload, dict):
             raise ValueError(
@@ -385,6 +387,60 @@ class ConversationSummarizer:
             "Conversation summarizer returned no valid "
             "memory summary."
         )
+    
+    @staticmethod
+    def _extract_json_object(
+        text: str,
+    ) -> dict | None:
+        """Extract the first valid JSON object from model output."""
+
+        for start in range(len(text)):
+            if text[start] != "{":
+                continue
+
+            depth = 0
+            in_string = False
+            escaped = False
+
+            for index in range(start, len(text)):
+                char = text[index]
+
+                if in_string:
+                    if escaped:
+                        escaped = False
+                    elif char == "\\":
+                        escaped = True
+                    elif char == '"':
+                        in_string = False
+
+                    continue
+
+                if char == '"':
+                    in_string = True
+                elif char == "{":
+                    depth += 1
+                elif char == "}":
+                    depth -= 1
+
+                    if depth == 0:
+                        candidate = text[start:index + 1]
+
+                        try:
+                            payload = json.loads(
+                                candidate
+                            )
+                        except json.JSONDecodeError:
+                            break
+
+                        if isinstance(payload, dict):
+                            return payload
+
+                        break
+
+        return None
+
+
+    
 
     @staticmethod
     def _validate_fields(

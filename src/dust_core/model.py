@@ -17,6 +17,7 @@ class Model(ABC):
         self,
         prompt: str,
         mode: InferenceMode = InferenceMode.NORMAL,
+        num_predict: int | None = None,
     ) -> str:
         """Generate a response using the requested inference mode."""
         pass

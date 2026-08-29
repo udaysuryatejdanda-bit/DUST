@@ -73,6 +73,17 @@ class BrainManager(Model):
         self,
         prompt: str,
         mode: InferenceMode = InferenceMode.NORMAL,
+        num_predict: int | None = None,
     ) -> str:
         """Generate a response using the active brain."""
-        return self.active().generate(prompt, mode)
+        if num_predict is None:
+         return self.active().generate(
+        prompt,
+        mode,
+    )
+
+        return self.active().generate(
+          prompt,
+           mode,
+          num_predict,
+)

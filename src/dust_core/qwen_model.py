@@ -18,13 +18,28 @@ class QwenModel(Model):
         self,
         prompt: str,
         mode: InferenceMode = InferenceMode.NORMAL,
+        num_predict: int | None = None,
     ) -> str:
         """Generate a response using the requested inference mode."""
+        options = None
+
+        if num_predict is not None:
+            options = {
+                "num_predict": num_predict,
+            }
+
+        generate_kwargs = {
+            "model": self._model_name,
+            "prompt": prompt,
+            "think": (mode == InferenceMode.DEEP),
+            "stream": False,
+        }
+
+        if options is not None:
+            generate_kwargs["options"] = options
+
         response = ollama.generate(
-            model=self._model_name,
-            prompt=prompt,
-            think=(mode == InferenceMode.DEEP),
-            stream=False,
+            **generate_kwargs,
         )
 
         text = response.response or ""
