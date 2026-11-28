@@ -1,3 +1,5 @@
+from urllib import response
+
 from .core import DUSTCore
 from .inference import InferenceMode
 from datetime import date
@@ -178,12 +180,7 @@ class DUSTCLI:
                 continue
 
             try:
-                response = self.core.ask(prompt, self.mode)
-                clean_response = response.lstrip()
-
-                while clean_response.startswith("DUST:"):
-                 clean_response = clean_response[len("DUST:"):].lstrip()
-
-                print(f"DUST: {clean_response}")
+               response = self.core.ask(prompt, self.mode)
+               print(f"DUST: {response}")
             except RuntimeError as exc:
                 print(f"DUST ERROR: {exc}")
