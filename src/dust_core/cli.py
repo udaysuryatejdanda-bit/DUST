@@ -179,6 +179,11 @@ class DUSTCLI:
 
             try:
                 response = self.core.ask(prompt, self.mode)
-                print(f"DUST: {response}")
+                clean_response = response.lstrip()
+
+                while clean_response.startswith("DUST:"):
+                 clean_response = clean_response[len("DUST:"):].lstrip()
+
+                print(f"DUST: {clean_response}")
             except RuntimeError as exc:
                 print(f"DUST ERROR: {exc}")
