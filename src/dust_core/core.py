@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from .inference import InferenceMode
 from .config import DUSTConfig
 from .events import DUSTEvent, EventType

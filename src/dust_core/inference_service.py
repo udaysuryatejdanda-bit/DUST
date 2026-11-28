@@ -1,4 +1,5 @@
 from .ai_component import AIComponent
+from datetime import datetime
 from .identity import DUSTIdentity
 from .inference import InferenceMode
 from .self_state_provider import SelfStateProvider
@@ -104,6 +105,18 @@ class InferenceService:
                 content=prompt,
             )
         contextual_prompt = f"{self._identity.system_prompt()}\n\n"
+
+        current_time = datetime.now().astimezone()
+
+        contextual_prompt += (
+            "Authoritative system date and time:\n"
+            f"Current date: {current_time.strftime('%A, %d %B %Y')}\n"
+            f"Current time: {current_time.strftime('%I:%M:%S %p')}\n"
+            f"Timezone: {current_time.tzname()}\n"
+            "This information comes from the host operating system. "
+            "Use it when answering questions about today's date or time. "
+            "Do not substitute a remembered, training, or simulated date.\n\n"
+        )
 
         if self._automatic_memory_capture is not None:
             try:
