@@ -1,5 +1,3 @@
-from urllib import response
-
 from .core import DUSTCore
 from .inference import InferenceMode
 from datetime import date
